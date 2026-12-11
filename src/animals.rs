@@ -809,6 +809,17 @@ pub fn check(world: &World) -> Result<(), String> {
                 steps(row.telegraph)
             ));
         }
+        if animal.species == Species::Gator {
+            let ground = crate::terrain::Ground::at(&world.map, animal.pos);
+            let ashore = !ground.wet()
+                && !crate::terrain::near_water(&world.map, animal.pos, row.land_reach);
+            if ground == crate::terrain::Ground::Woods || ashore {
+                return Err(format!(
+                    "gator {} is on {ground:?} farther than its {} yards from the water",
+                    animal.id, row.land_reach
+                ));
+            }
+        }
         if animal.alive() && animal.hp <= 0.0 {
             return Err(format!(
                 "{name} {} is alive with {} hp",
