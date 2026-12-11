@@ -1,8 +1,8 @@
 # Swamp Hunting Game: Design Direction
 
-Working title: Backwater (a placeholder) · Status: pre-prototype · Last updated: 2026-12-10
+Title: Backwater, kept for now · Status: pre-prototype · Last updated: 2026-12-10
 
-This design comes from the owner's chat of July 2026, "Swamp hunting roguelike with degrading gear": its five design docs and its browser demo. The owner called that chat a good starting point and not all correct, so this is a draft to rule on, not a settled design. "What changed from the chat" at the end lists every place this document departs from it and why. All numbers are placeholders to be tuned in play.
+This design comes from the owner's chat of July 2026, "Swamp hunting roguelike with degrading gear": its five design docs and its browser demo. The owner called that chat a good starting point and not all correct, so this is a draft to rule on, not a settled design. What the owner has ruled on since is under "Settled". "What changed from the chat" at the end lists every place this document departs from it and why. All numbers are placeholders to be tuned in play.
 
 ## Pitch
 
@@ -119,6 +119,7 @@ A loadout is two weapons, and supplies. No weapon ever does more harm than it di
 | Fishing spear | 20, thrown | 10 | ×4.0 | Commitment. One spear: it stays in the animal until it is pulled out. |
 | Knife | at arm's length | 5 | ×5.0 | Timing. A quick slash and a slow thrust. The thrust in an animal's recover does much more. |
 
+- **At the start** the hunter owns the rifle, the shotgun and the knife. The folks at the bar hand over the revolver at 800 reputation and the spear at 1,500.
 - The reputation multiplier of a kill is that of the **loudest weapon fired in the encounter**, from the animal's first alert at the hunter to its death, not of the last blow. A hog softened with the rifle and finished with the knife is a rifle kill.
 - Shot that spreads or passes through can kill what stands behind the target. See tags.
 - **Bear trap:** holds a charging animal about 2 s and never kills. Quiet to set (3), loud when sprung (30).
@@ -164,10 +165,10 @@ Maps are drawn by hand, because the way in is play: mud in, trail out.
 
 ## On Clanker Engine
 
-- **Units.** The design and the tuning speak yards. The canvas is the engine's 320×180 pixels, and a yard is 2 pixels, one constant, so the screen is 160 by 90 yards. A deer's `react` of 25 yards is 50 pixels, about the `shy` of Logger's deer.
+- **Units.** The design and the tuning speak yards. The canvas is 640×360 pixels (`CANVAS_SIZE`), and a yard is 4 pixels, one constant, so the screen is 160 by 90 yards. At 2 pixels a yard on the engine's default 320×180, a cottonmouth's lunge of 2.5 yards is 5 pixels and a hog's `attack` ring 12, shorter than the animals drawn, and a knife fight could not be read. Sprites and the font keep their pixel sizes on a larger canvas, so figures are drawn about twice the size of Logger's and the HUD's text is scaled by 2.
 - **Nothing reacts to distance from off the screen.** Pillar 1 needs the player to see the alert. With the hunter mid screen the top and bottom edges are 45 yards off, so every `aware` ring, with its variants, stays under that, or the camera gives more room the way the hunter faces. The table's notable deer (49) breaks this and is to be tuned. Noise may be heard from off screen: that is what it is for.
-- **The rifle** reaches farther than the screen. Proposed: holding aim slides the camera toward the pointer, as a scope.
-- **Controls.** The engine gives the arrows or WASD, `a` (Space), `b` (X), `start` (Enter), the mouse, Shift, Ctrl, the digits and the wheel, and no other key. Proposed: move with the arrows or WASD; aim with the mouse; left button attacks; right button is the weapon's second act (the knife's thrust, the rifle's scope); `a` rolls; Shift sprints and Ctrl sneaks; `b` works what is in reach and otherwise reloads; `1`, `2` or the wheel swap weapons; `start` opens the journal. The later digits are free for the grass toss, the tool and the flask. A gamepad gives no stick as a number today, so aiming is the mouse's.
+- **The rifle** reaches farther than the screen. Holding the right button slides the camera toward the pointer, as a scope.
+- **Controls.** The engine gives the arrows or WASD, `a` (Space), `b` (X), `start` (Enter), the mouse, Shift, Ctrl, the digits and the wheel, and no other key. Move with the arrows or WASD; aim with the mouse; left button attacks; right button is the weapon's second act (the knife's thrust, the rifle's scope); `a` tapped rolls and `a` held sprints; Shift sneaks; `b` works what is in reach and otherwise reloads; `1`, `2` or the wheel swap weapons; `start` opens the journal. Ctrl is left alone: in a browser Ctrl with W closes the tab, and W is a way to walk. The roll starts as `a` is let go inside a short window, a tuning number, and past the window the hold is a sprint: whether that wait can be felt in a fight is for M1's play to say. The later digits are free for the grass toss, the tool and the flask. A gamepad gives no stick as a number today, so aiming is the mouse's.
 - **Numbers live in `tuning.toml`**, a table a system and a row a species (`[species.hog]`), as Logger keeps its deer. `cargo play` applies an edit as it is saved, so a hog is retuned while it is watched.
 - **The step is fixed** at 60 a second and a run repeats exactly, so a chain of reactions can be a test: a shot at a known place, and which animal is in which state so many steps later. The noises of a step are a list in the world, answered in a fixed order.
 - **The debug view** is the engine's `d.debug()`: rings, states, the last noise each animal heard, the wind and the scent, always emitted and shown by `cargo sim ... --overlay`. A tuning switch draws the rings in the window too while the game is tuned.
@@ -212,14 +213,19 @@ Build them in order. Each ends with its checks passing headless and the owner ha
 
 **M8: Trophies.** Notables, trail cameras, the named three, and the bar's wall.
 
+## Settled
+
+By the owner, 2026-12-10, in chat, each as proposed:
+
+- **The name** is Backwater for now. A rename is cheap until the first release.
+- **At the start** the hunter has the rifle, the shotgun and the knife. The owner's words in the chat were both that worse gear is unlocked and that any weapon may be taken into the swamp from the start, with the first region and a knife as the example, and the chat's docs then put the knife behind 2,500 reputation. The example needs the knife in region 1, so it is there, and the revolver (800) and the spear (1,500) are what reputation brings.
+- **The canvas** is 640×360 at 4 pixels a yard.
+- **The controls** are those under "On Clanker Engine", with the rifle's scope on the right button, the sprint on `a` held and the sneak on Shift.
+
 ## Open questions
 
-For the owner. The first four should be answered before M1 is built.
+For the owner, each when its milestone is near.
 
-- **The name.** Backwater was the chat's placeholder. The folder, the package and the title carry it until another is chosen.
-- **Which weapons the hunter has at the start.** The owner's words in the chat were both that worse gear is unlocked and that any weapon may be taken into the swamp from the start, with the first region and a knife as the example. The chat's docs then put the knife behind 2,500 reputation. Proposed here: the rifle, the shotgun and the knife from the start, since the owner's example needs the knife in region 1, with the revolver and the spear given by the folks at the bar as reputation grows (800 and 1,500).
-- **The canvas.** 320×180 at 2 pixels a yard, as Logger looks, or 640×360 at 4, with the same view in yards and figures half the size on screen.
-- **The controls** proposed above, and the rifle's scope.
 - **How much of a roguelike.** As designed, a hunt is a run and the haul is what is at stake, on maps drawn by hand, with reputation, tags and the journal kept. Nothing is generated. Is that the game, or should more reset or be rolled?
 - **One currency or two.** Reputation and cash, or one stream with a lifetime total and a wallet.
 - **A notable that is spooked** leaves for good. If that is cruel in play, let it move once inside the region first.
@@ -233,9 +239,9 @@ For the owner. The first four should be answered before M1 is built.
 - **Three channels throughout.** The chat's docs began with noise and distance and added scent later, and its vision and CLAUDE.md still said two. Here it is three everywhere.
 - **What the rings mean.** The chat said both that an animal never just knows where the hunter is and that it reacts to the hunter's distance. Here the rings are its sight, and noise and scent are how it knows of anything farther.
 - **M1 is the shotgun and the knife**, the last thing the owner asked for in the chat, not the rifle and the knife of the chat's CLAUDE.md. The gator, which the demo had, waits for M2 and its water.
-- **The knife at the start**, proposed, where the chat's table had it last. See the open questions.
-- **The engine.** The chat left it open. Data files are `tuning.toml`, not JSON. Drawing does not interpolate between steps: the engine draws each step. The debug view is the engine's overlay and a tuning switch, not a key. The demo's keys C, R, Q and H do not exist here, so the controls are proposed anew.
-- **Scale.** The chat's unit was a yard a world unit and its demo drew 10 pixels a yard on a full browser window. Here a yard is 2 pixels on the engine's canvas, and the rule that nothing reacts to distance from off screen is new, from pillar 1.
+- **The knife at the start**, where the chat's table had it last. See "Settled".
+- **The engine.** The chat left it open. Data files are `tuning.toml`, not JSON. Drawing does not interpolate between steps: the engine draws each step. The debug view is the engine's overlay and a tuning switch, not a key. The demo's keys C, R, Q and H do not exist here, so the controls are new: the sneak is on Shift, and the sprint on the roll's button held.
+- **Scale.** The chat's unit was a yard a world unit and its demo drew 10 pixels a yard on a full browser window. Here a yard is 4 pixels on a canvas of 640×360, and the rule that nothing reacts to distance from off screen is new, from pillar 1.
 - **Sound.** The demo's squeal and hiss were made from tones. The engine's rule is that an animal is a recording.
 - **A fifth pillar,** small scope, from the chat's content budget and Reclaimer's design.
 - **Night** is the engine's lights, not a vignette. **The trail camera's photos** and **the wall's photos** are left as presentation to settle when M8 is near.

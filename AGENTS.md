@@ -1,6 +1,6 @@
 # Backwater
 
-A top-down swamp hunting game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. The hunter starts with a scoped rifle and works down to a knife, and every animal acts on distance, noise and scent alone. `docs/design.md` is the design and its milestones, M1 to M8: build them in order, M1, the combat slice, first. It is a draft with open questions for the owner, and Backwater is a working title. `docs/plan.md` is where the work stands: read it before any code. It is empty so far: the world clears the canvas.
+A top-down swamp hunting game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. The hunter starts with a scoped rifle and works down to a knife, and every animal acts on distance, noise and scent alone. `docs/design.md` is the design and its milestones, M1 to M8: build them in order, M1, the combat slice, first. The owner settled its name, starting weapons, canvas and controls on 2026-12-10, and its other open questions wait until their milestones are near. `docs/plan.md` is where the work stands: read it before any code. It is empty so far: the world clears the canvas.
 
 ## Tools
 

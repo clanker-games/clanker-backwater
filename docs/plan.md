@@ -10,16 +10,13 @@ The milestones are in `design.md`. This is where the work stands.
 - `docs/design.md` is the owner's chat of July 2026 brought onto the engine. Its last section lists what changed from the chat and why.
 - `cargo test` passes, and clippy passes on the game's own package. `cargo lint` over the tools, `cargo sim` and `cargo play` were not run where this commit was made: that machine had no sound library to build the window with. Run them once on the owner's machine before M1 is begun.
 
-## Next: the owner's rulings, then M1
+## Settled by the owner, 2026-12-10
 
-The first four open questions in `design.md` change what M1 is, so they come first:
+The four questions that shape M1, each as proposed, and written into `design.md` under "Settled": the name stays Backwater for now; the hunter starts with the rifle, the shotgun and the knife; the canvas is 640×360 at 4 pixels a yard; the controls are the design's, with the sneak on Shift and the sprint on `a` held.
 
-1. The name.
-2. Which weapons the hunter has at the start.
-3. The canvas: 320×180 at 2 pixels a yard, or 640×360 at 4.
-4. The controls, and the rifle's scope.
+## Next: M1
 
-Then M1, the combat slice: one clearing, the shotgun and the knife, a deer and a hog.
+The combat slice: one clearing, the shotgun and the knife, a deer and a hog. Its first step is the canvas: `CANVAS_SIZE` of 640×360 in `src/lib.rs`, and the line on the canvas in `AGENTS.md` changed to match.
 
 ## M1's shape, proposed
 
@@ -36,4 +33,4 @@ A module a system, each with its table in `tuning.toml` and its test file, as th
 | `hud.rs` | Health, stamina, shells, the reputation counted |
 | `scenarios.rs` | Starts for the tests and for tuning: a deer alone, a hog alone, the clearing |
 
-`src/lib.rs` needs `POINTER` and `KEYS` set, for the mouse, Shift, Ctrl and the digits.
+`src/lib.rs` needs `CANVAS_SIZE` set, and `POINTER` and `KEYS`, for the mouse, Shift, the digits and the wheel.
