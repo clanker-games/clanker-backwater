@@ -4,7 +4,16 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-11
 
-**M2, terrain and the gator, is built and tested headless on top of M1, and neither has been played yet.** M2 was built while the owner had no computer to play M1 on; their play of both decides the tuning.
+**M3, the hunt, is built and tested headless on top of M1 and M2, and none of the three has been played yet.** The game now begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
+
+### M3
+
+- Built: a prep screen where two of the three weapons are picked for the hunt (keys 1, 2, 3 or a click on a card; Enter launches once two are picked), with the bank of reputation, cash and hunts on it. The hunt starts at a boat launch, a jon boat tied at the end of a new creek on the clearing's west edge. A kill leaves a body; `b` beside it takes it into the haul (instant, a quiet noise). `b` beside the boat heads home with the haul: its reputation and cash go into the bank, the kills are counted, and a home screen shows the ledger before Enter goes back to prep. Death loses the haul and only the haul; Enter goes back to prep with the bank as it was. The rifle: one shot, then the bolt for 1.5 s; a bullet carries 120 yards, stops at the first animal and at the woods, and is heard across the clearing. Holding the right button with the rifle in hand raises the scope, which slides the view toward the pointer, no more than 60 yards. On `1` and `2` are the two weapons picked, loudest first; the wheel swaps them.
+- M3's checks are tests (`tests/hunt.rs`, `tests/rifle.rs`): prep picks two and launches with them loudest first, and `1`/`2` swap only between those two; one pick will not launch; a held Enter does not skip a screen; a kill is a body until `b` takes it, and `b` takes a body rather than reloading; `b` at the boat banks, counts, saves and goes home, then prep; `b` away from both does nothing; death loses the haul and nothing else; a save brings the bank back at prep, and a save with one weapon twice does not load; a whole hunt from prep to a kill, the take and home; the prep and home screens draw; an arrow points home when the boat is off screen. The rifle: one shot kills a deer 100 yards off that the scope brings on screen; the bolt holds the next shot for its time; a hog side on takes two; the woods stop a bullet and a deer behind them is not hit; a shot sends every deer away for good; a kill the rifle touched counts as a rifle kill; the scope slides the view only with the rifle, no farther than its reach. A second fuzz starts on the hunt with the rifle in hand. Every step of every test also loads and resaves any save the step made.
+- Choices made on the open questions, each easy to change: **two currencies**, reputation and cash, both banked only at the boat (cash buys nothing until the tags of M5; each species has a `cash` row: deer 30, hog 50, gator 150). **The roguelike is the design's and no more**: a hunt is a run, the haul is what is at stake, and the bank, the kills and the hunts are kept for good; nothing is generated, and the map is the one clearing.
+- Choices made where the design is silent, each a number in `tuning.toml`: the rifle does 5 (a deer one shot, a hog two side on and three head on, the gator three side on), reach 120 yards, heard at 120, the bolt 1.5 s, reputation ×1.0; no ammunition count. Taking a body needs the hunter within 2.5 yards of it and makes a noise of 3; the boat answers within 4 yards. A body lies 120 s, up from 20, so there is time to come back for it. Prep's first loadout is the rifle and the shotgun. The game saves at the return and at a death. A death in a scenario still restarts that scenario.
+- Sounds: the rifle shot and the bolt (`[rifle]`, `[bolt]` in `sounds.toml`) are the engine's synth and have not been heard.
+- On screen, headless: the prep cards, the boat at the creek's end, the scoped view and the home ledger were looked at as screenshots from the simulator.
 
 ### M2
 
@@ -25,15 +34,15 @@ The milestones are in `design.md`. This is where the work stands.
 
 ### Checks run
 
-- `cargo test` passes, and clippy passes on the game's own package. `cargo lint` over the tools and `cargo play` were not run where M1 and M2 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
+- `cargo test` passes, and clippy passes on the game's own package. `cargo lint` over the tools and `cargo play` were not run where M1, M2 and M3 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
 
 ## Settled by the owner, 2026-12-10
 
 The four questions that shape M1, each as proposed, and written into `design.md` under "Settled": the name stays Backwater for now; the hunter starts with the rifle, the shotgun and the knife; the canvas is 640×360 at 4 pixels a yard; the controls are the design's, with the sneak on Shift and the sprint on `a` held.
 
-## Next: the owner plays M1 and M2
+## Next: the owner plays M1 to M3
 
-Ten minutes in the clearing, with `show_rings = true` in `tuning.toml` to see the rings while tuning. What it answers: whether the roll's window on `a` can be felt in a fight, whether the hog fight is a dance or a grind, and whether the stalk reads. Then the pond: whether the gator under the water can be seen at all, whether its gape is warning enough, and whether the shot, the flight and the splash read as one chain from where the hunter stands (`start = "pond"`). Then M3 as `design.md` has it.
+The game now opens on the prep screen, so one play covers all three. A first hunt: pick two, launch, stalk a deer, kill it, walk to the body and press `b`, then walk back to the boat and press `b` again. What it answers: whether the scope on the right button feels like a scope or just a shifted view, whether the rifle's bolt is long enough to matter, whether the walk back to the boat with a haul feels tense, and whether two currencies are worth keeping. Then the M1 and M2 questions: whether the roll's window on `a` can be felt, whether the hog fight is a dance or a grind, whether the stalk reads, and whether the gator under the water can be seen (`start = "pond"`, `show_rings = true` while tuning). Then M4 as `design.md` has it.
 
 ## The shape, as built
 
@@ -46,9 +55,12 @@ A module a system, each with its table in `tuning.toml` and its test file, as th
 | `animals.rs` | The species' rows, the one state machine, the rings |
 | `deer.rs`, `hog.rs`, `gator.rs` | Only what is each one's own: the herd in flight, the charge, the ambush and the death roll |
 | `terrain.rs` | The kinds of ground, what each does to noise and speed, how near water a place is |
-| `weapons.rs` | The shotgun and the knife |
+| `weapons.rs` | The weapons, the loadout of two, swapping, the shotgun and the knife |
+| `rifle.rs` | The rifle's shot, its bolt and the scope |
+| `hunt.rs` | The phases, the boat launch, taking a body, the haul, the bank, the return and death's loss |
+| `prep.rs` | The prep screen: picking two weapons and launching |
 | `camera.rs` | Following the hunter, room ahead the way the hunter faces |
-| `hud.rs` | Health, stamina, shells, the reputation counted |
-| `scenarios.rs` | Starts for the tests and for tuning: a deer alone, a hog alone, the gator from the boardwalk, the pond chain, the clearing |
+| `hud.rs` | Health, stamina, shells or the bolt, the bank and the haul, the way home, the home screen |
+| `scenarios.rs` | Starts for the tests and for tuning: a deer alone, a hog alone, the gator from the boardwalk, the pond chain, the clearing, the hunt from the boat |
 
 `src/lib.rs` needs `CANVAS_SIZE` set, and `POINTER` and `KEYS`, for the mouse, Shift, the digits and the wheel.
