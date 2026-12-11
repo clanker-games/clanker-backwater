@@ -113,3 +113,28 @@ fn random_input_never_breaks_a_rule() {
         panic!("run {}: {}", failure.run, failure.failure);
     }
 }
+
+#[test]
+fn the_clearing_brings_a_new_animal_in_through_the_woods_far_from_the_hunter() {
+    let mut world = world_with("clearing", |tuning| tuning.clearing.refill = true);
+    world
+        .animals
+        .retain(|animal| animal.species != backwater::animals::Species::Hog);
+    let every = backwater::steps(world.tuning.clearing.arrive_every);
+    let events = hold(&mut world, Input::NONE, every + 2);
+    let arrived: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            backwater::Event::Arrived { animal, species } => Some((*animal, *species)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(arrived.len(), 1, "{arrived:?}");
+    assert_eq!(arrived[0].1, backwater::animals::Species::Hog);
+    let hog = world.animal(arrived[0].0).expect("the new hog");
+    let away = yards(&world, hog);
+    assert!(
+        away >= world.tuning.clearing.arrive_away - 1.0,
+        "{away} yards off"
+    );
+}

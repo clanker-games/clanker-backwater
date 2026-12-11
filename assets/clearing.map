@@ -8,8 +8,8 @@ kind grass
 kind woods solid
 kind water solid
 
-ground grass bc noise 9
-ground water rs noise 12 edge 3 8
+ground grass bc noise 28
+ground water rs noise 24 edge 3 8
 ground woods ef noise 5 edge 5 8 rim topleft shadow 4 topleft
 
 scatter grass tuft 35 spacing 14 clump 48
