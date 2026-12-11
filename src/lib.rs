@@ -3,7 +3,9 @@
 //! adds the ground, trail, brush, shallows, mud and a dock, each with its noise
 //! and speed, splashes, and the gator in the pond. M3 makes it a hunt: prep and
 //! the loadout of two, the boat launch, the haul, the return to the bank, death
-//! that loses the haul, a save, and the scoped rifle.
+//! that loses the haul, a save, and the scoped rifle. M4 brings the wind and
+//! scent: a wind a hunt that carries the hunter's scent downwind, the grass toss
+//! that shows it, mudding up, the deer led by its nose, and the swamp rabbit.
 //!
 //! `World` holds the systems, a module each, and `step` and `draw` call them in a
 //! fixed order. The design speaks yards and seconds and so does `tuning.toml`; the
@@ -25,8 +27,10 @@ pub mod noise;
 pub mod prep;
 pub mod rifle;
 pub mod scenarios;
+pub mod scent;
 pub mod terrain;
 pub mod weapons;
+pub mod wind;
 
 use animals::{Animal, Species, SpeciesTable};
 use camera::CameraTuning;
@@ -36,8 +40,10 @@ use noise::{NoiseTuning, Noises};
 use prep::Prep;
 use rifle::RifleTuning;
 use scenarios::ClearingTuning;
+use scent::ScentTuning;
 use terrain::TerrainTuning;
 use weapons::{Arms, Weapon, WeaponsTuning};
+use wind::{Wind, WindTuning};
 
 /// Pixels a yard.
 pub const YARD: f32 = 4.0;
@@ -77,6 +83,8 @@ pub struct Tuning {
     pub weapons: WeaponsTuning,
     pub rifle: RifleTuning,
     pub hunt: HuntTuning,
+    pub wind: WindTuning,
+    pub scent: ScentTuning,
     pub camera: CameraTuning,
     pub clearing: ClearingTuning,
     pub species: SpeciesTable,
@@ -209,6 +217,15 @@ pub enum Event {
     },
     /// Back to prep, after a return or a death.
     Prepping,
+    /// The wind shifted: the compass degrees it now blows from, and its strength.
+    WindShifted {
+        from: f32,
+        strength: f32,
+    },
+    /// A pinch of grass tossed up to read the wind.
+    Tossed,
+    /// Mud from the bank smeared on, to cut the scent.
+    MuddedUp,
 }
 
 /// The whole state of the game.
@@ -234,6 +251,8 @@ pub struct World {
     pub prep: Prep,
     /// The boat launch.
     pub launch: Vec2,
+    /// The wind of the hunt, rolled as the world begins, so prep shows it.
+    pub wind: Wind,
     /// Steps since the world began or began again.
     pub tick: u32,
     pub map: Map,
@@ -286,6 +305,7 @@ impl World {
         } else {
             Phase::Hunt
         };
+        let wind = Wind::roll(seed, &tuning.wind);
         let mut world = World {
             rng: Rng::new(seed),
             hunter: Hunter::new(launch, &tuning.hunter),
@@ -302,6 +322,7 @@ impl World {
             lost: 0,
             mourned: false,
             launch,
+            wind,
             tick: 0,
             map,
             animals: Vec::new(),
@@ -334,6 +355,31 @@ impl World {
         fresh.prev_input = *input;
         *self = fresh;
     }
+}
+
+/// The hunter's plume: in the debug layer always, and in the window too while
+/// `show_rings` is set.
+fn draw_plume(world: &World, d: &mut DrawList) {
+    if world.hunter.dead || world.phase != Phase::Hunt {
+        return;
+    }
+    let plume = scent::plume(
+        world.hunter.pos(),
+        &world.wind,
+        &world.tuning.wind,
+        &world.tuning.scent,
+    );
+    let points = plume.outline();
+    let color = Color::hex(0x6f9a4e);
+    if world.tuning.show_rings {
+        d.stroke(&points, 1.0, color.with_alpha(110))
+            .closed()
+            .tag("plume", 0);
+    }
+    d.debug()
+        .stroke(&points, 1.0, color)
+        .closed()
+        .tag("plume", 0);
 }
 
 impl Game for World {
@@ -395,7 +441,10 @@ impl Game for World {
                         self.bank.loadout = loadout;
                     }
                     let loadout = self.bank.loadout;
+                    // The hunt has the wind prep showed.
+                    let wind = self.wind.clone();
                     self.renew("hunt", input);
+                    self.wind = wind;
                     events.push(Event::Launched { loadout });
                     return;
                 }
@@ -414,6 +463,7 @@ impl Game for World {
             Phase::Hunt => {}
         }
 
+        self.wind.step(self.tick, &self.tuning.wind, events);
         if self.hunter.dead {
             hunt::died(self, events);
             self.hunter.dead_for += 1;
@@ -455,6 +505,7 @@ impl Game for World {
             self.prev_input = *input;
             return;
         }
+        wind::toss(self, &pressed, events);
         weapons::step(self, input, &pressed, events);
         animals::step(self, events);
         if self.hunter.dead {
@@ -484,8 +535,10 @@ impl Game for World {
         for burst in &self.bursts {
             burst.draw(d, self.tick);
         }
+        wind::draw_drift(self, d);
         animals::draw_marks(self, d);
         animals::draw_rings(self, d);
+        draw_plume(self, d);
         d.camera(Vec2::ZERO);
         if self.phase == Phase::Home {
             hud::draw_home(self, d);
@@ -542,7 +595,11 @@ impl Game for World {
                 burst.start
             ));
         }
+        if self.hunter.mud > steps(self.tuning.scent.mud_time) {
+            return Err(format!("the hunter has {} steps of mud", self.hunter.mud));
+        }
         hunt::check(self)?;
+        wind::check(self)?;
         animals::check(self)
     }
 

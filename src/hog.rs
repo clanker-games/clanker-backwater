@@ -11,7 +11,9 @@
 //! | Inside `react` or `attack` | Squares up, then charges |
 //! | A loud noise, a shot | Comes to look, at a run |
 //! | A clear noise | Comes to look |
+//! | A full nose of scent | Walks up the wind to find the hunter |
 //! | Inside `aware` | Alert, then comes to look at the hunter |
+//! | Half a nose of scent | Alert, its nose up into the wind |
 //! | A faint noise | Alert, facing it |
 //!
 //! Under 0.5 of `aggression` it runs where it would come.
@@ -83,9 +85,27 @@ pub fn think(
         } else {
             animals::flee_from(animal, s.noise_pos, loud, events);
         }
+    } else if s.scent >= ctx.scent.react
+        && !(animal.state == State::Investigate && !animal.sniffing)
+    {
+        // A full nose: up the wind to find what it smells, or away if timid.
+        animal.meet(ctx.hunter);
+        if bold {
+            animal.target = s.scent_from;
+            if animal.state != State::Investigate {
+                animal.hurried = false;
+                animal.begin(State::Investigate, events);
+            }
+            animal.sniffing = true;
+            animal.timer = 0;
+        } else {
+            animal.nose = ctx.scent.alert;
+            animals::flee_from(animal, s.scent_from, false, events);
+        }
     } else if s.aware {
         animal.meet(ctx.hunter);
         animal.target = s.hunter_pos;
+        animal.sniffing = false;
         match animal.state {
             State::Investigate => {}
             State::Alert => {
@@ -99,6 +119,14 @@ pub fn think(
                 animal.begin(State::Alert, events);
             }
         }
+    } else if s.scent >= ctx.scent.alert && matches!(animal.state, State::Graze | State::Alert) {
+        // Half a nose: still, nose up into the wind.
+        animal.meet(ctx.hunter);
+        animal.target = s.scent_from;
+        animal.begin(State::Alert, events);
+        animal.sniffing = true;
+        animal.timer = 0;
+        animal.face(animal.target, row.turn);
     } else if s.noise >= noise.faint && animal.state == State::Graze {
         if s.noise_by_hunter {
             animal.meet(ctx.hunter);
@@ -115,6 +143,11 @@ pub fn think(
     }
 
     if animal.state == State::Investigate {
+        // Following its nose, it keeps on up the wind while it still smells.
+        if animal.sniffing && s.scent >= ctx.scent.alert {
+            animal.target = s.scent_from;
+            animal.timer = 0;
+        }
         let to = animal.target - animal.pos;
         let speed = if animal.hurried { row.run } else { row.trot };
         let blocked = to.length() < yd(2.0) || animals::go(animal, to, speed, row.turn, ctx, true);

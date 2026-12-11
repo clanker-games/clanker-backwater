@@ -68,6 +68,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
             .tag("stamina", 0);
     }
 
+    // Mud on the hunter, and how long it lasts.
+    if hunter.mud > 0 {
+        let seconds = hunter.mud.div_ceil(60);
+        let line = format!("MUDDY {}:{:02}", seconds / 60, seconds % 60);
+        say_small(d, vec2(12.0, 46.0), &line, Color::hex(0xa08257), "mud");
+    }
+
     // The weapon and its shells, bottom left.
     let arms = &world.arms;
     let (_, h) = <World as Game>::CANVAS_SIZE;
@@ -136,6 +143,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             world.animals[index].species.name().to_uppercase()
         )),
         Reach::Launch => Some("B  HEAD HOME".to_string()),
+        Reach::Mud => Some("B  MUD UP".to_string()),
         Reach::Nothing => None,
     };
     if let Some(prompt) = prompt {

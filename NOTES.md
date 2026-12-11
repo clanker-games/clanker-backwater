@@ -25,10 +25,17 @@ v0.3, dated today, and commits nothing. -->
 - Die and the haul is lost, but everything already banked stays.
 - Before each hunt, pick two of your three weapons: the rifle, the shotgun or the knife.
 - The rifle: one shot that carries far and kills a deer outright, then a pause to work the bolt. Hold the right button to look down the scope toward the mouse. Every animal in the clearing hears it.
+- Each hunt has its own wind. Seeds and fluff drift across the screen with it, and it may shift once or twice in a hunt; when it does, everything drifting surges at once.
+- Animals can smell you. Your scent runs downwind in a narrow cone, so a deer downwind of you lifts its nose into the wind, and if you stay, it runs. In a dead calm your scent pools all round you.
+- A hog that smells you walks up the wind to find you.
+- Press 3 to toss a pinch of grass and see exactly where the wind is going.
+- Stand on mud and press X to smear it on: your scent is far weaker for about three minutes, and water washes it off.
+- Swamp rabbits: small, quick to notice you and quick to bolt, and a bolting rabbit can spook a deer grazing nearby.
 
 ## Interface
 
 - Health, stamina, the weapon in hand and its shells, and your reputation on screen. Aim with the mouse; swap weapons with 1, 2 or the wheel; Enter starts again after a death.
 - A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die.
+- The prep screen tells you the hunt's wind before you launch, and a timer under your stamina shows how long your mud lasts.
 
 ## Fixes

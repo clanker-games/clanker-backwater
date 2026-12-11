@@ -1,6 +1,11 @@
 //! What is the deer's own: a plant eater. It grazes with its head down and
 //! looks up now and then, goes on alert at what it notices, and runs from what
-//! comes close or sounds close. A deer in flight is a stampede: a noise that
+//! comes close, sounds close or smells close. It is led by its nose: it
+//! wanders into the wind as it grazes, so it smells what is ahead of it, and at
+//! half a nose of scent it raises its head into the wind, at a full one it runs
+//! from where the scent comes. The swamp rabbit is a plant eater too and thinks
+//! the same, by its own row: quicker to hear, slower to smell, and its bolting
+//! is a small noise that can put a deer up. A deer in flight is a stampede: a noise that
 //! puts the rest of the herd to flight, and that a hog hears; through the
 //! shallows it is a splash, which a gator hears.
 //!
@@ -8,7 +13,8 @@
 //! |---|---|
 //! | Inside `react`, or a clear noise | Flees from it |
 //! | A loud noise, a shot | Flees the clearing for good |
-//! | Inside `aware`, or a faint noise | Alert, facing it, until it calms |
+//! | A full nose of scent | Flees from up the wind |
+//! | Inside `aware`, half a nose of scent, or a faint noise | Alert, facing it, until it calms |
 
 use engine::prelude::*;
 
@@ -42,11 +48,26 @@ pub fn think(
             animal.meet(ctx.hunter);
         }
         animals::flee_from(animal, s.noise_pos, false, events);
+    } else if s.scent >= ctx.scent.react {
+        // The hunter's scent, full: it runs from where it comes, and its nose
+        // starts again from the alert, so it runs again only if it smells more.
+        animal.meet(ctx.hunter);
+        animal.nose = ctx.scent.alert;
+        animals::flee_from(animal, s.scent_from, false, events);
     } else if s.aware {
         // It has seen the hunter: it stands and stares while the hunter is there.
         animal.meet(ctx.hunter);
         animal.target = s.hunter_pos;
         animal.begin(State::Alert, events);
+        animal.sniffing = false;
+        animal.timer = 0;
+        animal.face(animal.target, row.turn);
+    } else if s.scent >= ctx.scent.alert {
+        // Half a nose: head up into the wind, testing it.
+        animal.meet(ctx.hunter);
+        animal.target = s.scent_from;
+        animal.begin(State::Alert, events);
+        animal.sniffing = true;
         animal.timer = 0;
         animal.face(animal.target, row.turn);
     } else if s.noise >= noise.faint {
@@ -55,6 +76,7 @@ pub fn think(
         }
         animal.target = s.noise_pos;
         animal.begin(State::Alert, events);
+        animal.sniffing = false;
         animal.timer = 0;
         animal.face(animal.target, row.turn);
     } else if animal.state == State::Alert {
@@ -76,7 +98,7 @@ pub fn calm(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
 }
 
 /// Grazing: the head goes down for a while and up for a while, and now and then
-/// it wanders a few yards with its head down.
+/// it wanders a few yards with its head down, into the wind by its `upwind`.
 pub fn graze(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
     if let Some(goal) = animal.goal {
         let to = goal - animal.pos;
@@ -114,6 +136,14 @@ pub fn graze(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
         let angle = ctx
             .rng
             .range_f32(-std::f32::consts::PI, std::f32::consts::PI);
+        // The way it goes, drawn toward the wind: the fan narrows round the
+        // way into the wind by `upwind` times the wind's strength.
+        let lean = (row.upwind * ctx.wind.strength).clamp(0.0, 1.0);
+        let angle = if lean > 0.0 && !ctx.wind.calm(ctx.wind_tuning) {
+            animals::wrap((-ctx.wind.blow()).angle() + angle * (1.0 - lean))
+        } else {
+            angle
+        };
         let goal = animal.pos + Vec2::from_angle(angle) * yd(row.wander);
         if animals::passable(ctx, goal, false, false) {
             animal.goal = Some(goal);

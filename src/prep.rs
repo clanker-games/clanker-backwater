@@ -4,8 +4,8 @@
 //! boat once two are picked. The loadout goes loudest first, so `1` is the
 //! louder of the two in the swamp.
 //!
-//! Prep grows in M5 and M6 (tags, the wind, the time of day and the launch); for
-//! now it is the loadout, and the bank to look at.
+//! Prep grows in M5 and M6 (tags, the time of day and the launch); for now it
+//! is the loadout, the bank to look at, and the wind the hunt will have (M4).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -119,6 +119,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         bank.rep, bank.cash, bank.hunts
     );
     say(d, vec2(center(&line, 2.0), 62.0), &line, YELLOW, "bank");
+    let wind = format!("WIND {}", world.wind.words(&world.tuning.wind));
+    say_small(d, vec2(center(&wind, 1.0), 86.0), &wind, CREAM, "wind");
 
     for (i, weapon) in owned(world).into_iter().enumerate() {
         let rect = card(i);

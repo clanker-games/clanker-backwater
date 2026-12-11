@@ -122,6 +122,48 @@ take_reach = 2.5
 take_noise = 3.0
 screen_wait = 0.5
 
+# The wind of a hunt (M4), rolled as prep opens, so prep shows it. Directions
+# are compass degrees the wind blows from: 0 from the north, the top of the
+# map, 90 from the east. `random = false` gives every hunt `from` and
+# `strength` and no shifts, for tuning a stalk.
+[wind]
+random = true
+from = 90.0
+strength = 0.7
+strengths = [0.3, 1.0]
+calm = 0.15
+calm_below = 0.15
+shifts = 2
+shift_between = [90.0, 600.0]
+shift_turn = 90.0
+drift = 6.0
+drift_cell = 12.0
+drift_density = 0.35
+surge = 2.0
+surge_speed = 3.0
+toss_speed = 8.0
+toss_time = 1.5
+
+# The hunter's scent (M4): a cone downwind, `plume` yards at full wind and
+# `angle` degrees to a side, or a pool of `pool` yards in a calm. A nose of 1
+# in it gains `build` a second near the hunter and `far` of that at its end;
+# out of it the nose drains. Alert at `alert`, react at `react`. Mud cuts the
+# scent to `mud` for `mud_time` seconds.
+[scent]
+plume = 40.0
+angle = 15.0
+base = 4.0
+pool = 12.0
+build = 0.05
+far = 0.3
+drain = 0.12
+alert = 0.5
+react = 1.0
+source = 20.0
+mud = 0.3
+mud_time = 180.0
+mud_noise = 3.0
+
 [camera]
 lead = 12.0
 follow = 0.12
@@ -130,6 +172,7 @@ follow = 0.12
 deer = 3
 hogs = 1
 gators = 1
+rabbits = 3
 refill = true
 arrive_every = 20.0
 arrive_away = 60.0
@@ -142,6 +185,8 @@ body_time = 120.0
 [species.deer]
 hearing = 1.4
 splash = 1.8
+scent = 1.8
+upwind = 0.6
 aware = 35.0
 react = 25.0
 attack = 0.0
@@ -178,6 +223,8 @@ hold = 0.0
 [species.hog]
 hearing = 1.0
 splash = 1.3
+scent = 1.6
+upwind = 0.3
 aware = 30.0
 react = 20.0
 attack = 6.0
@@ -218,6 +265,8 @@ hold = 0.0
 [species.gator]
 hearing = 0.6
 splash = 2.0
+scent = 0.0
+upwind = 0.0
 aware = 15.0
 react = 10.0
 attack = 4.0
@@ -250,3 +299,44 @@ armor_front = 0.5
 flank = 2.0
 land_reach = 4.0
 hold = 1.0
+
+# The swamp rabbit (M4): a plant eater that teaches noise. Quick to hear, slow
+# to smell, and its bolting (`stampede`) is a small noise that can put up a deer
+# grazing near it.
+[species.rabbit]
+hearing = 1.5
+splash = 1.5
+scent = 0.8
+upwind = 0.0
+aware = 25.0
+react = 15.0
+attack = 0.0
+aggression = 0.0
+hp = 1.0
+rep = 5
+cash = 10
+telegraph = 0.0
+recover = 0.0
+stun = 0.0
+walk = 1.5
+trot = 4.0
+run = 14.0
+charge = 0.0
+overshoot = 0.0
+radius = 1.25
+head_down_rings = 0.5
+graze = [2.0, 6.0]
+look = [1.0, 3.0]
+alert_time = 1.0
+calm = 3.0
+flee_time = 2.5
+investigate_time = 0.0
+turn = 6.0
+wander = 4.0
+stampede = 10.0
+stampede_every = 0.4
+squeal = 0.0
+armor_front = 1.0
+flank = 1.0
+land_reach = 0.0
+hold = 0.0

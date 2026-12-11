@@ -1,8 +1,8 @@
 //! The animals' shared body: the species' rows, the one state machine, the
 //! senses, moving, harm, and drawing (design, "Animals" and "Senses").
 //!
-//! Every decision comes from two channels so far, distance and noise; scent
-//! comes with M4. A splash is heard with the `splash` hearing of an animal in or
+//! Every decision comes from three channels: distance, noise and scent
+//! (`scent.rs`, M4). A splash is heard with the `splash` hearing of an animal in or
 //! near the water, its `hearing` elsewhere. Each species has three rings round itself, in yards: inside `aware`
 //! it goes on alert and knows where the hunter is, inside `react` it commits, to
 //! flee or to charge by its kind, and inside `attack` its own move is on. A deer
@@ -21,8 +21,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::hunter::{Hunter, HunterTuning};
 use crate::noise::{self, NoiseKind, NoiseTuning, Noises};
+use crate::scent::{self as smell, ScentTuning};
 use crate::terrain::{self, TerrainTuning};
 use crate::weapons::Weapon;
+use crate::wind::{Wind, WindTuning};
 use crate::{Event, World, deer, gator, hog, steps, yd};
 
 /// The species so far.
@@ -32,16 +34,19 @@ pub enum Species {
     Deer,
     Hog,
     Gator,
+    /// The swamp rabbit (M4): a plant eater like the deer, small and jumpy.
+    Rabbit,
 }
 
 impl Species {
-    pub const ALL: [Species; 3] = [Species::Deer, Species::Hog, Species::Gator];
+    pub const ALL: [Species; 4] = [Species::Deer, Species::Hog, Species::Gator, Species::Rabbit];
 
     pub fn name(self) -> &'static str {
         match self {
             Species::Deer => "deer",
             Species::Hog => "hog",
             Species::Gator => "gator",
+            Species::Rabbit => "rabbit",
         }
     }
 }
@@ -54,6 +59,12 @@ pub struct SpeciesTuning {
     pub hearing: f32,
     /// Its hearing of a splash while it is in or near the water.
     pub splash: f32,
+    /// Its nose: how fast it smells the hunter in the plume. 0 smells nothing,
+    /// as the ambushers.
+    pub scent: f32,
+    /// How much it keeps its nose to the wind while it wanders, 0 any way to 1
+    /// straight into it, times the wind's strength.
+    pub upwind: f32,
     pub aware: f32,
     pub react: f32,
     pub attack: f32,
@@ -115,6 +126,7 @@ pub struct SpeciesTable {
     pub deer: SpeciesTuning,
     pub hog: SpeciesTuning,
     pub gator: SpeciesTuning,
+    pub rabbit: SpeciesTuning,
     /// Seconds a body stays in the clearing.
     pub body_time: f32,
 }
@@ -125,6 +137,7 @@ impl SpeciesTable {
             Species::Deer => &self.deer,
             Species::Hog => &self.hog,
             Species::Gator => &self.gator,
+            Species::Rabbit => &self.rabbit,
         }
     }
 }
@@ -202,6 +215,10 @@ pub struct Animal {
     pub still: u32,
     /// Its death, once it is a body: what it earned and how.
     pub kill: Option<Kill>,
+    /// Its awareness of the hunter by scent, 0 to 1 (`scent.rs`).
+    pub nose: f32,
+    /// On alert, or going to look, by scent: its nose up, into the wind.
+    pub sniffing: bool,
 }
 
 /// A kill: the reputation it earned, by the loudest weapon of its encounter,
@@ -242,6 +259,8 @@ impl Animal {
             home: pos,
             still: 0,
             kill: None,
+            nose: 0.0,
+            sniffing: false,
         }
     }
 
@@ -261,6 +280,7 @@ impl Animal {
         self.state = state;
         self.timer = 0;
         self.until = 0;
+        self.sniffing = false;
         let animal = self.id;
         match state {
             State::Alert => events.push(Event::Alerted { animal }),
@@ -336,9 +356,13 @@ pub struct Sensed {
     pub noise_pos: Vec2,
     pub noise_by_hunter: bool,
     pub noise_kind: Option<NoiseKind>,
+    /// Its awareness by scent, and where it takes the scent to come from.
+    pub scent: f32,
+    pub scent_from: Vec2,
 }
 
-/// The two channels, distance and noise, for one animal.
+/// The three channels, distance, noise and scent, for one animal. Its scent
+/// is its `nose` as this step's breath left it (`step`).
 pub fn sense(animal: &Animal, row: &SpeciesTuning, ctx: &Ctx) -> Sensed {
     let hunter = &*ctx.hunter;
     let hunter_pos = hunter.pos();
@@ -360,6 +384,14 @@ pub fn sense(animal: &Animal, row: &SpeciesTuning, ctx: &Ctx) -> Sensed {
         noise_pos: animal.pos,
         noise_by_hunter: false,
         noise_kind: None,
+        scent: animal.nose,
+        scent_from: crate::scent::source(
+            animal.pos,
+            hunter_pos,
+            ctx.wind,
+            ctx.wind_tuning,
+            ctx.scent,
+        ),
     };
     let by_water = terrain::near_water(ctx.map, animal.pos, ctx.terrain.near_water);
     for heard in &ctx.noises.list {
@@ -395,6 +427,9 @@ pub struct Ctx<'a> {
     pub noises: &'a mut Noises,
     pub noise: &'a NoiseTuning,
     pub terrain: &'a TerrainTuning,
+    pub wind: &'a Wind,
+    pub wind_tuning: &'a WindTuning,
+    pub scent: &'a ScentTuning,
     pub rng: &'a mut Rng,
     pub bursts: &'a mut Vec<Burst>,
     pub tick: u32,
@@ -529,8 +564,11 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         tuning,
         bursts,
         tick,
+        wind,
         ..
     } = world;
+    let plume = smell::plume(hunter.pos(), wind, &tuning.wind, &tuning.scent);
+    let hunter_scent = hunter.scent(&tuning.scent);
     let mut ctx = Ctx {
         hunter,
         hunter_tuning: &tuning.hunter,
@@ -539,6 +577,9 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         noises,
         noise: &tuning.noise,
         terrain: &tuning.terrain,
+        wind,
+        wind_tuning: &tuning.wind,
+        scent: &tuning.scent,
         rng,
         bursts,
         tick: *tick,
@@ -549,9 +590,15 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
             animal.timer += 1;
             continue;
         }
+        let near = if ctx.hunter.dead {
+            None
+        } else {
+            plume.nearness(animal.pos)
+        };
+        animal.nose = smell::breathe(animal.nose, row.scent, near, hunter_scent, ctx.scent);
         let sensed = sense(animal, row, &ctx);
         match animal.species {
-            Species::Deer => deer::think(animal, &sensed, row, &mut ctx, events),
+            Species::Deer | Species::Rabbit => deer::think(animal, &sensed, row, &mut ctx, events),
             Species::Hog => hog::think(animal, &sensed, row, &mut ctx, events),
             Species::Gator => gator::think(animal, &sensed, row, &mut ctx, events),
         }
@@ -654,7 +701,7 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
         return;
     }
     match animal.species {
-        Species::Deer => {
+        Species::Deer | Species::Rabbit => {
             flee_from(animal, hunter_pos, false, events);
         }
         Species::Hog => {
@@ -711,6 +758,12 @@ fn frame(animal: &Animal) -> u32 {
             _ => 0,
         },
         Species::Gator => gator::frame(animal),
+        Species::Rabbit => match animal.state {
+            State::Dead => 3,
+            State::Flee => 2,
+            State::Graze if animal.head_down => 0,
+            _ => 1,
+        },
     }
 }
 
@@ -755,6 +808,7 @@ pub fn draw_marks(world: &World, d: &mut DrawList) {
     for animal in &world.animals {
         let at = animal.pos + vec2(-4.0, -24.0);
         let (text, color) = match animal.state {
+            State::Alert | State::Investigate if animal.sniffing => ("~", cream),
             State::Alert => ("!", cream),
             State::Investigate => ("?", cream),
             State::SquareUp => ("!", Color::hex(0xd4594a)),

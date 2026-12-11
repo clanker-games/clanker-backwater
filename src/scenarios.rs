@@ -14,6 +14,11 @@
 //! - `pond`: the hunter west of the pond, two deer grazing between the hunter
 //!   and the water, and the gator in it. For the chain of a shot, deer in
 //!   flight through the shallows, and the gator woken by their splashing.
+//! - `rabbit`: the hunter, a rabbit nibbling 30 yards east and a deer 8 yards
+//!   past it. For the rabbit, and the chain of its bolting putting the deer up.
+//! - `scent`: the hunter, a deer grazing 30 yards downwind and a hog rooting 38
+//!   yards downwind and to one side, in the wind the tuning gives. For tuning
+//!   the scent: stand still and watch the noses (`show_rings` draws the plume).
 //! - `empty`: the hunter alone.
 
 use engine::prelude::*;
@@ -29,6 +34,7 @@ pub struct ClearingTuning {
     pub deer: u32,
     pub hogs: u32,
     pub gators: u32,
+    pub rabbits: u32,
     /// Whether a new animal comes in for one that died or left, and the seconds
     /// between arrivals.
     pub refill: bool,
@@ -38,7 +44,9 @@ pub struct ClearingTuning {
 }
 
 /// The names `start` may take.
-pub const NAMES: [&str; 7] = ["hunt", "clearing", "deer", "hog", "gator", "pond", "empty"];
+pub const NAMES: [&str; 9] = [
+    "hunt", "clearing", "deer", "hog", "gator", "pond", "rabbit", "scent", "empty",
+];
 
 /// The middle of a cell of the map.
 fn cell_middle(world: &World, col: u32, row: u32) -> Vec2 {
@@ -88,6 +96,31 @@ pub fn build(world: &mut World, name: &str) {
             {
                 let at = world.map.cell_rect(cell).center();
                 add(world, Species::Gator, at);
+            }
+            let rabbits: Vec<Cell> = world.map.spawns_of("rabbit").collect();
+            for cell in rabbits
+                .into_iter()
+                .take(world.tuning.clearing.rabbits as usize)
+            {
+                let at = world.map.cell_rect(cell).center();
+                add(world, Species::Rabbit, at);
+            }
+        }
+        "rabbit" => {
+            let index = add(world, Species::Rabbit, start + vec2(yd(30.0), 0.0));
+            world.animals[index].heading = std::f32::consts::PI;
+            let index = add(world, Species::Deer, start + vec2(yd(38.0), 0.0));
+            world.animals[index].heading = std::f32::consts::PI;
+        }
+        "scent" => {
+            let blow = world.wind.blow();
+            let side = blow.perpendicular();
+            let deer = start + blow * yd(30.0);
+            let hog = start + (blow * 0.97 + side * 0.24) * yd(38.0);
+            for (species, at) in [(Species::Deer, deer), (Species::Hog, hog)] {
+                let index = add(world, species, at);
+                let animal = &mut world.animals[index];
+                animal.heading = (start - at).angle();
             }
         }
         "gator" => {
@@ -152,6 +185,8 @@ pub fn refill(world: &mut World, events: &mut Vec<Event>) {
         Species::Hog
     } else if count(Species::Deer) < world.tuning.clearing.deer {
         Species::Deer
+    } else if count(Species::Rabbit) < world.tuning.clearing.rabbits {
+        Species::Rabbit
     } else {
         world.arrive_in = steps(world.tuning.clearing.arrive_every);
         return;

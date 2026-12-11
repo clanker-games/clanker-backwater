@@ -106,10 +106,13 @@ pub enum Reach {
     /// Take the body at this index.
     Body(usize),
     Launch,
+    /// Mud underfoot to put on (M4), unless the shotgun in hand wants loading.
+    Mud,
     Nothing,
 }
 
-/// What is in reach of `b`: the nearest body, then the launch.
+/// What is in reach of `b`: the nearest body, then the launch, then mud
+/// underfoot. On mud a shotgun short of shells loads first.
 pub fn in_reach(world: &World) -> Reach {
     let hunter = &world.hunter;
     if world.phase != Phase::Hunt || hunter.dead || hunter.rolling() || hunter.held_by.is_some() {
@@ -134,6 +137,11 @@ pub fn in_reach(world: &World) -> Reach {
     if pos.distance(world.launch) <= yd(world.tuning.hunt.launch_reach) {
         return Reach::Launch;
     }
+    let loading =
+        world.arms.held == Weapon::Shotgun && world.arms.shells < world.tuning.weapons.shells;
+    if !loading && crate::terrain::Ground::at(&world.map, pos) == crate::terrain::Ground::Mud {
+        return Reach::Mud;
+    }
     Reach::Nothing
 }
 
@@ -152,9 +160,37 @@ pub fn interact(world: &mut World, pressed: &Input, events: &mut Vec<Event>) -> 
             go_home(world, events);
             true
         }
+        Reach::Mud => {
+            mud_up(world, events);
+            true
+        }
         Reach::Nothing => false,
     }
 }
+
+/// Mud from the bank smeared on: the hunter's scent cut for `mud_time`, and
+/// the small noise of it.
+fn mud_up(world: &mut World, events: &mut Vec<Event>) {
+    let tuning = &world.tuning.scent;
+    world.hunter.mud = steps(tuning.mud_time);
+    let pos = world.hunter.pos();
+    world.noises.hunter(pos, tuning.mud_noise, NoiseKind::Step);
+    world.bursts.push(Burst::new(MUD, pos, world.tick, 7));
+    events.push(Event::MuddedUp);
+}
+
+/// A splatter of mud.
+const MUD: Emitter = Emitter {
+    count: 10,
+    life: 24,
+    speed: 20.0,
+    angle: 0.0,
+    spread: std::f32::consts::TAU,
+    gravity: 0.0,
+    size: 2.0,
+    color: Color::hex(0x5e4a3c),
+    fade: true,
+};
 
 /// A body into the haul, out of the world.
 fn take(world: &mut World, index: usize, events: &mut Vec<Event>) {

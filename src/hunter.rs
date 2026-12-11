@@ -6,6 +6,8 @@
 //! from harm for its first part and loud all through, and one pool of stamina
 //! pays for the roll and the sprint and comes back while the hunter walks or
 //! stands. The hunter faces the pointer. Each gait makes its noise once a stride.
+//! Mud put on at a mud bank (`hunt.rs`) covers the hunter's scent for a while,
+//! and the water washes it off (`scent.rs`).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -112,6 +114,8 @@ pub struct Hunter {
     pub diagonal: bool,
     /// The gator whose jaws hold the hunter, in its death roll.
     pub held_by: Option<u32>,
+    /// Steps of mud left on the hunter, which cuts the scent.
+    pub mud: u32,
 }
 
 impl Hunter {
@@ -138,6 +142,7 @@ impl Hunter {
             paces: 0,
             diagonal: false,
             held_by: None,
+            mud: 0,
         };
         hunter.place(at);
         hunter
@@ -161,6 +166,11 @@ impl Hunter {
     /// The way the hunter faces, as a unit vector.
     pub fn facing(&self) -> Vec2 {
         Vec2::from_angle(self.aim)
+    }
+
+    /// The hunter's scent as a part: less while muddied up.
+    pub fn scent(&self, tuning: &crate::scent::ScentTuning) -> f32 {
+        if self.mud > 0 { tuning.mud } else { 1.0 }
     }
 
     pub fn rolling(&self) -> bool {
@@ -239,6 +249,11 @@ pub fn step(
         hunter.a_held = 0;
     }
     hunter.safe = hunter.safe.saturating_sub(1);
+    // Mud wears off, and the water washes it off at once.
+    hunter.mud = hunter.mud.saturating_sub(1);
+    if terrain::Ground::at(map, hunter.pos()).wet() {
+        hunter.mud = 0;
+    }
     hunter.roll_gap = hunter.roll_gap.saturating_sub(1);
 
     if hunter.held_by.is_some() {
@@ -426,4 +441,12 @@ pub fn draw(hunter: &Hunter, arms: &Arms, d: &mut DrawList) {
         .frame(frame)
         .rotate(angle)
         .tag("hunter", 0);
+    // Muddied up, the hunter is a shade darker all over.
+    if hunter.mud > 0 && !dead {
+        d.sprite("hunter", pos)
+            .frame(frame)
+            .rotate(angle)
+            .blend(Blend::Darker)
+            .tag("mud", 0);
+    }
 }

@@ -4,7 +4,16 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-11
 
-**M3, the hunt, is built and tested headless on top of M1 and M2, and none of the three has been played yet.** The game now begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
+**M4, wind and scent, is built and tested headless on top of M1 to M3, and none of the four has been played yet.** The game begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
+
+### M4
+
+- Built: each hunt rolls its wind at prep, a direction and a strength, now and then a dead calm, with up to two shifts at times inside the hunt; prep says it in words (`WIND FROM THE NE, STEADY`) and the hunt keeps it. A shift is announced by a `WindShifted` event and a surge: the drift, motes of seed and fluff carried across the whole screen by the wind, doubles and speeds up for 2 s. The grass toss on `3` throws a pinch of grass that flies with the wind, or falls round the hunter in a calm; it is free and silent. The hunter's scent is a cone downwind, 40 yards at full wind and shorter as the wind drops (never under 12), 4 yards wide at the hunter and 15 degrees to each side; in a calm it pools 12 yards round. An animal in it builds awareness by its `scent` row, more the nearer it is, and loses it out of it: at half it goes on alert with its nose up into the wind (a `~` over it), at full the deer runs from up the wind and a bold hog walks up the wind until it finds the hunter (a timid one would run). The gator has no nose. Mud: `b` on a mud cell smears it on, a noise of 3 and the scent at 0.3 for 3 minutes, a timer under the stamina bar; water washes it off. A shotgun short of shells loads first, as `b` did on mud before. A grazing deer wanders into the wind, so it walks toward what it smells. The swamp rabbit: the design's row, three in the clearing, thinking as the deer does; its bolt is a running noise of 10 that puts up a deer within about 8 yards of it. The plume shows as an outline on the debug layer, and in the window when `show_rings` is on.
+- M4's checks are tests (`tests/wind.rs`, `tests/scent.rs`, `tests/rabbit.rs`): rolled winds stay in bounds, hold, have at most two shifts in order and are sometimes calm; a shift comes at its time, is announced and surges the drift; the drift moves downwind at the wind's speed and faster in a surge, and draws more motes then; prep shows the wind and the hunt launched from it has the same; the wind in words; the toss flies downwind, west in an east wind and south in a north one, and makes no noise, and in a calm falls round the hunter on every side; the plume's length, width and calm pool; a head-down deer 37 yards downwind of a still hunter goes nose up at about 16 s and runs at about 32 s with no noise made; a deer upwind never smells; three seconds in the plume are got away with and twenty are not; a calm lets a deer beside the hunter smell; mudding up on `b` gives its event, prompt, noise and HUD timer, and a deer then gains 0.3 as much; a shotgun short of shells loads instead; mud wears off and the shallows wash it off; a hog 38 yards downwind follows its nose to within 15 yards; the gator's nose stays at nothing; deer wander into the wind more than nine times in ten, and either way in a calm; the rabbit is alert at 25 and bolts at 15; a bolting rabbit puts up a head-down deer, and a silent one does not; a shotgun kills a rabbit for 16 reputation; the clearing has three. A fuzz runs the clearing with the wind shifting early and often.
+- Choices made where the design is silent, each a number in `tuning.toml` (`[wind]`, `[scent]`, the rows' `scent` and `upwind`): strength rolled from 0.3 to 1.0, a calm one hunt in seven (strength under 0.15 counts as calm); shifts between 1.5 and 10 minutes in, each turning up to 90 degrees and rolling a new strength; the drift at 6 yards a second at full wind, three times that in a surge. Awareness builds at 0.05 a second for a nose of 1 at the hunter, down to 0.3 of that at the plume's end, and drains at 0.12 a second; the deer's nose 1.8, the hog's 1.6, the rabbit's 0.8 as the design has it. An animal takes the scent to come from 20 yards up the wind, or from the hunter in a calm. The deer's upwind lean is 0.6 of the wind's strength, the hog's 0.3. The rabbit's rings are 25 and 15 yards, 12.5 and 7.5 with its head down (`head_down_rings` 0.5), its bolt 14 yards a second; 1 hp, 5 reputation, 10 cash. The wind is rolled with its own random numbers apart from the world's, so the earlier scenarios and their tests play as before; the tests fix the wind from the east at full strength, which blows a hunter's scent away from what is ahead of the hunter in the M1 to M3 tests.
+- Keys: the grass toss on `3`, as the design leaves the later digits free for it; mud on `b`, as `b` works what is in reach.
+- Not built: the design's leaning reeds and ripples beside the drift; the wind shows by the drift and the toss alone. No sounds for the toss, mud or the rabbit, and the rabbit's sprite is a first draft. The design's open questions were not needed for M4 and none was settled.
+- Not looked at on screen: the drift, the toss, the plume outline, the `~` over a sniffing animal, the rabbit's sprite and the mud timer have been checked only as draw commands in the tests.
 
 ### M3
 
@@ -34,15 +43,15 @@ The milestones are in `design.md`. This is where the work stands.
 
 ### Checks run
 
-- `cargo test` passes, and clippy passes on the game's own package. `cargo lint` over the tools and `cargo play` were not run where M1, M2 and M3 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
+- `cargo test` passes (98 tests), and clippy passes on the game's own package. `cargo lint` over the tools and `cargo play` were not run where M1 to M4 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
 
 ## Settled by the owner, 2026-12-10
 
 The four questions that shape M1, each as proposed, and written into `design.md` under "Settled": the name stays Backwater for now; the hunter starts with the rifle, the shotgun and the knife; the canvas is 640×360 at 4 pixels a yard; the controls are the design's, with the sneak on Shift and the sprint on `a` held.
 
-## Next: the owner plays M1 to M3
+## Next: the owner plays M1 to M4
 
-The game now opens on the prep screen, so one play covers all three. A first hunt: pick two, launch, stalk a deer, kill it, walk to the body and press `b`, then walk back to the boat and press `b` again. What it answers: whether the scope on the right button feels like a scope or just a shifted view, whether the rifle's bolt is long enough to matter, whether the walk back to the boat with a haul feels tense, and whether two currencies are worth keeping. Then the M1 and M2 questions: whether the roll's window on `a` can be felt, whether the hog fight is a dance or a grind, whether the stalk reads, and whether the gator under the water can be seen (`start = "pond"`, `show_rings = true` while tuning). Then M4 as `design.md` has it.
+The game opens on the prep screen, so one play covers all four. For M4 first: whether the scent's timing reads (a deer at the plume's far end lifts its nose at about 16 s and runs at about 32 s; nearer is faster), and whether the drift and the grass toss show the wind well enough to play by. `start = "scent"` puts a deer and a hog downwind of a still hunter; `start = "rabbit"` puts a rabbit between the hunter and a deer. A first hunt: pick two, launch, stalk a deer, kill it, walk to the body and press `b`, then walk back to the boat and press `b` again. What it answers: whether the scope on the right button feels like a scope or just a shifted view, whether the rifle's bolt is long enough to matter, whether the walk back to the boat with a haul feels tense, and whether two currencies are worth keeping. Then the M1 and M2 questions: whether the roll's window on `a` can be felt, whether the hog fight is a dance or a grind, whether the stalk reads, and whether the gator under the water can be seen (`start = "pond"`, `show_rings = true` while tuning). Then M5 as `design.md` has it.
 
 ## The shape, as built
 
@@ -54,6 +63,8 @@ A module a system, each with its table in `tuning.toml` and its test file, as th
 | `noise.rs` | The list of a step's noises, how loud one is at a place, the rings drawn |
 | `animals.rs` | The species' rows, the one state machine, the rings |
 | `deer.rs`, `hog.rs`, `gator.rs` | Only what is each one's own: the herd in flight, the charge, the ambush and the death roll |
+| `wind.rs` | The hunt's wind, its shifts, the drift and the grass toss |
+| `scent.rs` | The plume, an animal's nose filling and draining, mud's cut |
 | `terrain.rs` | The kinds of ground, what each does to noise and speed, how near water a place is |
 | `weapons.rs` | The weapons, the loadout of two, swapping, the shotgun and the knife |
 | `rifle.rs` | The rifle's shot, its bolt and the scope |
@@ -61,6 +72,6 @@ A module a system, each with its table in `tuning.toml` and its test file, as th
 | `prep.rs` | The prep screen: picking two weapons and launching |
 | `camera.rs` | Following the hunter, room ahead the way the hunter faces |
 | `hud.rs` | Health, stamina, shells or the bolt, the bank and the haul, the way home, the home screen |
-| `scenarios.rs` | Starts for the tests and for tuning: a deer alone, a hog alone, the gator from the boardwalk, the pond chain, the clearing, the hunt from the boat |
+| `scenarios.rs` | Starts for the tests and for tuning: a deer alone, a hog alone, the gator from the boardwalk, the pond chain, a rabbit before a deer, a deer and a hog downwind, the clearing, the hunt from the boat |
 
 `src/lib.rs` needs `CANVAS_SIZE` set, and `POINTER` and `KEYS`, for the mouse, Shift, the digits and the wheel.

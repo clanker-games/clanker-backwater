@@ -8,8 +8,9 @@ use backwater::weapons::Weapon;
 use backwater::{Event, Tuning, World, yd};
 use engine::prelude::*;
 
-/// The world of a scenario, seed 1, with no animals walking in, and the shotgun
-/// and the knife on `1` and `2`, as M1 and M2 had them.
+/// The world of a scenario, seed 1, with no animals walking in, the shotgun
+/// and the knife on `1` and `2`, as M1 and M2 had them, and a full wind from
+/// the east that never shifts.
 pub fn world(start: &str) -> World {
     world_with(start, |_| {})
 }
@@ -22,6 +23,11 @@ pub fn world_with(start: &str, change: impl FnOnce(&mut Tuning)) -> World {
     };
     tuning.clearing.refill = false;
     tuning.hunt.loadout = [Weapon::Shotgun, Weapon::Knife];
+    // A steady wind from the east, so the scent of a hunter coming from the
+    // west, as the M1 to M3 tests do, blows away behind it.
+    tuning.wind.random = false;
+    tuning.wind.from = 90.0;
+    tuning.wind.strength = 1.0;
     change(&mut tuning);
     World::new(1, tuning)
 }
@@ -107,4 +113,26 @@ pub fn hold_head(animal: &mut Animal, down: bool) {
     animal.head_down = down;
     animal.head_in = 60 * 600;
     animal.goal = None;
+}
+
+/// The hunter's place moved to `at`, and the view with it.
+pub fn put_hunter(world: &mut World, at: Vec2) {
+    world.hunter.place(at);
+}
+
+/// A new animal of a species at `at`, grazing with its head held as `down`
+/// says; its id.
+pub fn add_held(world: &mut World, species: Species, at: Vec2, down: bool) -> u32 {
+    let index = backwater::scenarios::add(world, species, at);
+    let animal = &mut world.animals[index];
+    hold_head(animal, down);
+    animal.id
+}
+
+pub fn animal_mut(world: &mut World, id: u32) -> &mut Animal {
+    world
+        .animals
+        .iter_mut()
+        .find(|animal| animal.id == id)
+        .expect("the animal")
 }
