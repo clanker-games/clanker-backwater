@@ -50,7 +50,7 @@ v0.3, dated today, and commits nothing. -->
 ## Interface
 
 - Health, stamina, the weapon in hand and its shells, and your reputation on screen. Aim with the mouse; swap weapons with 1, 2 or the wheel; Enter starts again after a death.
-- A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die.
+- A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die, in one of three slots picked on a title screen at launch.
 - The prep screen tells you the hunt's wind before you launch, and a timer under your stamina shows how long your mud lasts.
 - Prep shows a small map of the clearing with its launches and the wind. Pick the time of day with the left and right arrows and the launch with up and down, or click them. The time of day shows at the top of the screen during a hunt.
 - Trail cameras, one a region, bought at prep with Z or a click: photos of what is out today and near which landmark, the trophies first.

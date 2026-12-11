@@ -956,8 +956,17 @@ impl Game for World {
         )
     }
 
+    /// Three save slots and the engine's title screen (the engine's A147).
+    const SLOTS: u32 = 3;
+
     fn save(&self) -> Option<Save> {
         Some(Save::of(&self.bank))
+    }
+
+    /// A slot's line on the title screen: the hunts come home from and the
+    /// cash in the bank.
+    fn summary(&self) -> Option<String> {
+        Some(format!("Hunts {}, ${}", self.bank.hunts, self.bank.cash))
     }
 
     /// `new`, with the bank put back.

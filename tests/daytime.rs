@@ -464,6 +464,25 @@ fn a_save_from_before_the_time_of_day_loads_at_dawn_from_the_west_creek() {
     assert_eq!(world.bank.rep, 50);
 }
 
+/// A slot on the engine's title screen (its A147) says the hunts and the cash,
+/// short enough for its row.
+#[test]
+fn three_save_slots_and_a_slots_line_of_hunts_and_cash() {
+    assert_eq!(World::SLOTS, 3);
+    let old = M5Bank {
+        rep: 50,
+        cash: 1234,
+        kills: vec![],
+        hunts: 12,
+        deaths: 0,
+        loadout: [Weapon::Rifle, Weapon::Knife],
+    };
+    let world = World::load(4, Tuning::default(), &Save::of(&old)).expect("it loads");
+    let line = world.summary().expect("a line");
+    assert_eq!(line, "Hunts 12, $1234");
+    assert!(line.len() <= 19, "{line} is too long for a slot's row");
+}
+
 #[test]
 fn hunts_in_every_part_keep_the_invariants() {
     for part in Part::ALL {
