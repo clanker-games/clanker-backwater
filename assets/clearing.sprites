@@ -43,41 +43,59 @@ cdcb.
 .bcb.
 ..b..
 
-# The crown of a tree seen from above, 16 by 16, and a smaller one.
+# The crown of a tree seen from above, 16 by 16: three crowns of lumped
+# leaves, each lump lit on its top-left and shaded under, and a smaller one.
 sprite crown
 origin 8 8
 shade topleft
-.....ffffff.....
-...ffffffffff...
-..ffffffffffff..
-.ffffffffffffff.
-.ffffffffffffff.
-ffffffffffffffff
-ffffffffffffffff
-ffffffffffffffff
-ffffffffffffffff
-ffffffffffffffff
-ffffffffffffffff
-.ffffffffffffff.
-.ffffffffffffff.
-..ffffffffffff..
-...ffffffffff...
-.....ffffff.....
+....gff..ffff...
+..gggfffgggfff..
+.gggffffggfffff.
+.ggfffeffffffeff
+gffffeegffffeeff
+gfffeegggffeefff
+ffffeggggfeffff.
+.ffeefgfffeggff.
+.feegggffffgggff
+gffeggfffeggffff
+gfffffffeegffffe
+.fffeffeeffffffe
+.ffeegfffffffee.
+..feeffffffee...
+...eeeffffee....
+.....eeeee......
+
+......ggff......
+....gggfffff....
+...ggfffffffg...
+..gfffeeffgggf..
+.gfffeeegggfff..
+.gffeegggfffeff.
+gfffegggffffeeff
+ffffegffffffeeff
+ffffffffeegfffff
+fffeffffeggfffff
+.feegfffegggfffe
+.fegggffffffffe.
+..eggffffeeffe..
+...efffffeeee...
+....eeeeeeee....
+................
 
 ................
 ................
-................
-.......ffff.....
-.....ffffffff...
-....ffffffffff..
-....ffffffffff..
-...ffffffffffff.
-...ffffffffffff.
-....ffffffffff..
-....ffffffffff..
-.....ffffffff...
-.......ffff.....
-................
+.....ggfff......
+....gggffffg....
+...ggffffggff...
+..gfffefgggfff..
+..gffeeggffeff..
+.gfffegffffeeff.
+.fffeeffffgffff.
+.fffefffggfffef.
+..ffffffgffffe..
+..effeeffffeee..
+...eeeeffeee....
+.....eeeee......
 ................
 ................
 
@@ -107,6 +125,60 @@ Fnn.F
 .mFm.
 ..mm.
 ..m..
+
+# Lily pads afloat on the open water, 7 by 6: two pads with their notch, one
+# in flower, of four.
+sprite lily
+origin 3 3
+.ccc...
+cdcdc..
+ccb.c..
+.cc..dd
+....dcd
+.....d.
+
+.......
+..ccc..
+.cdd.c.
+.cdcdc.
+..ccc..
+.......
+
+..cc...
+.cdcc..
+cdc.dc.
+.cdcdc.
+..ccc..
+.......
+
+.ccc...
+cdwdc..
+cwEcc..
+.cdcdc.
+...ccd.
+....d..
+
+# Small wildflowers in the grass, 3 by 3.
+sprite flower
+origin 1 1
+.w.
+wEw
+.w.
+
+.E.
+E.E
+.E.
+
+# Standing water in the mud, 6 by 3: a hoof-pocked puddle catching the sky.
+sprite puddle
+origin 3 1
+.sss..
+sttss.
+.sss..
+
+..ss..
+.stts.
+ssss..
 
 # The dock's boards, a cell of 16: planks laid across the walk, with the beams
 # showing dark at its two edges.

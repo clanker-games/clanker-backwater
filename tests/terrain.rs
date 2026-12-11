@@ -146,3 +146,28 @@ fn near_water_reaches_only_its_yards_from_the_pond() {
         10.0
     ));
 }
+
+#[test]
+fn the_water_shines_only_on_water_and_the_same_on_every_run() {
+    // Art pass: glints come and go on the water and the shallows, drawn from
+    // the cell and the step alone, so a replay draws them the same.
+    let world = world("empty");
+    let view = world.map_rect();
+    let mut seen = 0;
+    for tick in (0..600).step_by(7) {
+        let mut a = DrawList::new();
+        let mut b = DrawList::new();
+        terrain::draw_shine(&world.map, view, tick, &mut a);
+        terrain::draw_shine(&world.map, view, tick, &mut b);
+        assert_eq!(a.commands(), b.commands());
+        for command in a.tagged("shine") {
+            let Op::Rect { rect, .. } = command.op else {
+                panic!("a glint is a rect: {command:?}");
+            };
+            let at = rect.center();
+            assert!(Ground::at(&world.map, at).wet(), "a glint at {at:?}");
+            seen += 1;
+        }
+    }
+    assert!(seen > 0, "the water shines");
+}

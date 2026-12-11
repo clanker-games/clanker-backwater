@@ -148,3 +148,91 @@ pub fn near_water(map: &Map, at: Vec2, yards: f32) -> bool {
     }
     false
 }
+
+/// The light on the water, cream at its brightest.
+const SHINE: Color = Color::hex(0xf2efe0);
+/// Water's light shade, for a glint and a ripple.
+const GLINT: Color = Color::hex(0x5289b0);
+/// The water's middle shade, a ripple as it fades.
+const FADE: Color = Color::hex(0x2f5e86);
+
+/// The steps a glint takes to come and go, and the shortest wait between two.
+const GLINT_LIFE: u32 = 24;
+const GLINT_WAIT: u32 = 110;
+/// The steps a ripple spreads for, and the shortest wait between two.
+const RIPPLE_LIFE: u32 = 48;
+const RIPPLE_WAIT: u32 = 260;
+
+/// The light on the water (art pass): on two cells in three of the water and the
+/// shallows a short glint comes and goes, and now and then on the deep a ripple
+/// spreads, as if from a fish. Nothing of it is kept: each cell's glint and
+/// ripple are where and when the cell's hash and the step say, so the water is
+/// the same on every replay and a save holds none of it. Only the cells in
+/// `view` are drawn, in whole pixels of the palette.
+pub fn draw_shine(map: &Map, view: Rect, tick: u32, d: &mut DrawList) {
+    for (cell, kind) in map.cells_in(view) {
+        let deep = match kind {
+            "water" => true,
+            "shallows" => false,
+            _ => continue,
+        };
+        let hash = cell_hash(cell);
+        let rect = map.cell_rect(cell);
+        let id = cell.row * map.width() + cell.col;
+        let spot = |shift: u32, size: f32| {
+            (((hash >> shift) % (size as u32).saturating_sub(4).max(1)) + 2) as f32
+        };
+        let (x, y) = (rect.x + spot(4, rect.w), rect.y + spot(10, rect.h));
+        if !hash.is_multiple_of(3) {
+            let age = tick.wrapping_add(hash % 997) % (GLINT_WAIT + hash % 90);
+            if age < GLINT_LIFE {
+                // Out to its widest at the middle of its life, and back.
+                let grow = age.min(GLINT_LIFE - 1 - age);
+                let half = (1 + grow / 3) as f32;
+                d.rect(Rect::new(x - half, y, half * 2.0 + 1.0, 1.0), GLINT)
+                    .tag("shine", id);
+                if grow + 3 >= GLINT_LIFE / 2 {
+                    d.rect(Rect::new(x, y, 1.0, 1.0), SHINE).tag("shine", id);
+                }
+            }
+        }
+        if deep && hash.is_multiple_of(5) {
+            let age = tick.wrapping_add((hash >> 16) % 991) % (RIPPLE_WAIT + (hash >> 8) % 120);
+            if age < RIPPLE_LIFE {
+                let r = (2 + age * 5 / RIPPLE_LIFE) as f32;
+                let color = if age < RIPPLE_LIFE * 2 / 3 {
+                    GLINT
+                } else {
+                    FADE
+                };
+                ripple(d, vec2(x, y), r, color, id);
+            }
+        }
+    }
+}
+
+/// A ripple of radius `r` about `at`, seen from above and drawn flat, the way
+/// pixel art draws a ring on water: a line over and under, a pixel each side.
+fn ripple(d: &mut DrawList, at: Vec2, r: f32, color: Color, id: u32) {
+    let half = (r / 2.0).floor().max(1.0);
+    for y in [at.y - half, at.y + half] {
+        d.rect(Rect::new(at.x - r + 1.0, y, r * 2.0 - 1.0, 1.0), color)
+            .tag("ripple", id);
+    }
+    for x in [at.x - r, at.x + r] {
+        d.rect(
+            Rect::new(x, at.y - half + 1.0, 1.0, half * 2.0 - 1.0),
+            color,
+        )
+        .tag("ripple", id);
+    }
+}
+
+/// A cell's own number, the same every time: where its glint sits and when.
+fn cell_hash(cell: Cell) -> u32 {
+    let mut h = cell.col.wrapping_mul(0x9e37_79b1) ^ cell.row.wrapping_mul(0x85eb_ca77);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2c1b_3c6d);
+    h ^= h >> 12;
+    h
+}

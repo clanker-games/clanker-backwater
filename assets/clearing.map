@@ -23,18 +23,21 @@ kind trail
 kind brush
 kind boardwalk
 
-ground grass bc noise 28
-ground brush cd noise 6 edge 4 8
-ground trail mn streaks 12 2 1 edge 3 8
-ground mud lm noise 8 edge 4 8
-ground shallows st noise 16 edge 3 8
-ground water rs noise 24 edge 3 8
+ground grass bccccd noise 14
+ground brush cddn noise 5 edge 4 8
+ground trail lmmnn streaks 14 2 1 edge 3 8
+ground mud lmmm noise 5 edge 4 8
+ground shallows ssst streaks 18 2 0 edge 3 8 rim bottomright
+ground water rrrrs streaks 30 2 0 edge 3 8
 ground woods ef noise 5 edge 5 8 rim topleft shadow 4 topleft
 tile boardwalk plank
 
-scatter grass tuft 35 spacing 14 clump 48
+scatter grass tuft 55 spacing 11 clump 40
+scatter grass flower 8 spacing 20 clump 64
 scatter grass reed 70 spacing 7 near shallows 10
 scatter shallows reed 30 spacing 9
+scatter water lily 18 spacing 10 clump 56 near shallows 36
+scatter mud puddle 30 spacing 12
 scatter brush stalk 80 spacing 6
 scatter woods crown 90 spacing 13
 

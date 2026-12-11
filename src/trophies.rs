@@ -1078,14 +1078,23 @@ fn draw_wall(world: &World, page: usize, d: &mut DrawList) {
 
 // ---- In the hunt ----
 
+/// Yards from the hunter inside which a notable's name shows over it.
+const NAME_YARDS: f32 = 40.0;
+
 /// The names over the named three, and over a notable once it has seen the
-/// hunter, so the player knows what is in front of them.
+/// hunter, so the player knows what is in front of them: only within
+/// `NAME_YARDS` of the hunter.
 pub fn draw_names(world: &World, d: &mut DrawList) {
     for animal in &world.animals {
         let Some(trophy) = animal.trophy else {
             continue;
         };
         if !animal.alive() || animal.under > 0 || (!trophy.named() && !animal.encounter) {
+            continue;
+        }
+        // Only near enough to make the animal out, so a name far off does not
+        // lie over the view (art pass).
+        if animal.pos.distance(world.hunter.pos()) > yd(NAME_YARDS) {
             continue;
         }
         let name = trophy.name();

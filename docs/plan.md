@@ -6,6 +6,18 @@ The milestones are in `design.md`. This is where the work stands.
 
 **M8, trophies, is built and tested headless on top of M1 to M7, so every milestone in `design.md` is in, without M7's coyote, and none of the eight has been played yet.** The game begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
 
+### Art pass
+
+- Asked for by the owner after a look at the scenery, 2026-12-11. Looks only: no animal, weapon or rule acts differently, and every earlier test passes unchanged.
+- **The ground** (`clearing.map`, used by all three regions): the grass and the water no longer share one big two-tone blob, which read as camouflage. The grass is one calm green with small light patches, more tufts and a few flowers; open water is deep blue with long flat streaks, the shallows a lighter blue with a bright rim on the shore side; mud is dirt with small puddles; the woods' crowns are drawn as lumps of leaves. Lily pads, a few in flower, float on the deep near the shallows.
+- **The light on the water** (`terrain::draw_shine`): on two cells in three of the water and the shallows a short glint comes and goes, and on one deep cell in five a ripple spreads now and then. Nothing is kept: where and when come from the cell's hash and the step, so a replay draws the same and a save holds none of it. It is drawn in the palette's water and cream, under the figures and under the lights.
+- **The animals** (`figures.sprites`, each the same size with the same frames in the same order): the deer is redrawn tan with a darker back, a cream rump and legs at its sides, 24 by 12; the hog slate grey with a black ridge, ears and a pink snout with tusks, 20 by 12; the big buck and boar recolored to match. The gator has a pale ridge and flanks so it shows on deep water, and under the water its eyes, ridge and a ripple each side of its head; the cottonmouth is a thick banded coil with a dark wedge of a head; the turtle under the shallows shows a lighter shell and a ripple. The rabbit and the hunter are as they were.
+- **Dawn and dusk** (`[daytime.*]`): dawn's ambient is a cool lavender (`#c4bcd0`) with a faint blue mist added (`glow`), dusk's a red-orange (`#e8987e`) with a warm `glow` (`#1e0a04`). `glow` is new and optional: a color added over the lit view after the lights and before the marks, so a warning is never tinted. Midday and night are as they were.
+- **Less over the view**: the NO TAG line is drawn in the darker red, and a notable's or a named one's name shows only within 40 yards of the hunter (`NAME_YARDS` in `trophies.rs`).
+- One new test, in `tests/terrain.rs`: the shine is drawn only on wet ground and the same for the same step.
+- Pictures: the same twelve scenes (each region at each part of the day) and six close-ups were rendered headless before and after, at the same seed and step; they are with the owner, not in the repo.
+- Not done: the hunter, the rabbit and the HUD's own art; a dusk water that reads warm (the light can only darken, so open water at dusk is a grey mauve); sounds. Not played: the glints and ripples have been seen only in still frames.
+
 ### M8
 
 - Built: **days and notables** (`trophies.rs`). A day is one trip out, ended by coming home or by a death (`Bank.day`). Each new day, a region without a notable gets one at `chance` (0.4), staying `days` (2 to 4) days if it is not hunted; a new game's first day has none, so a region is first walked blind. The roll has its own seed from the bank, so it never changes the hunt's own draws. A notable is a **big buck** or a **big boar** (`species`), each with its own oversized figure (a rack, tusks and a bristled back), put by one of eight named landmarks of its region (`spread` yards about it, on ground it can stand on) and made from one of the hunt's own deer or hogs, so the counts stay the region's. Its variant (`[trophies.notable]`): aware ×1.25, react ×1.3, scent +0.4, hp ×1.2, rep ×2.5, cash ×3, and **wary**: at its first alert it runs, and never squares up. Spooked off the map it is **gone from the region for good**, the design's lean; `moves` (0) lets it move to another landmark that many times first. Killed and banked, it goes on the wall; killed and lost to a death, it is gone all the same.
@@ -94,7 +106,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ### Checks run
 
-- `cargo test` passes (186 tests), and clippy passes on the game's own package with warnings as errors, and `cargo fmt` is clean. `cargo lint` over the tools, `cargo sim` and `cargo play` were not run where M1 to M8 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
+- `cargo test` passes (187 tests), and clippy passes on the game's own package with warnings as errors, and `cargo fmt` is clean. `cargo lint` over the tools, `cargo sim` and `cargo play` were not run where M1 to M8 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
 
 ## Settled by the owner, 2026-12-10
 
@@ -116,7 +128,7 @@ A module a system, each with its table in `tuning.toml` and its test file, as th
 | `deer.rs`, `hog.rs`, `gator.rs` | Only what is each one's own: the herd in flight, the charge, the ambush and the death roll (the cottonmouth and the turtle are ambushers on `gator.rs`) |
 | `wind.rs` | The hunt's wind, its shifts, the drift and the grass toss |
 | `scent.rs` | The plume, an animal's nose filling and draining, mud's cut |
-| `terrain.rs` | The kinds of ground, what each does to noise and speed, how near water a place is |
+| `terrain.rs` | The kinds of ground, what each does to noise and speed, how near water a place is, the light on the water |
 | `weapons.rs` | The weapons, the loadout of two, swapping, the shotgun and the knife |
 | `rifle.rs` | The rifle's shot, its bolt and the scope |
 | `revolver.rs` | The revolver's six rounds, loading a round at a time, its shot |
@@ -127,7 +139,7 @@ A module a system, each with its table in `tuning.toml` and its test file, as th
 | `hunt.rs` | The phases, the boat launch, taking a body, the haul, the bank, the return and death's loss |
 | `tags.rs` | Tags, what prep offers, poaching, the Warden's judgement at the return, the Warden drawn |
 | `journal.rs` | Granddaddy's almanac: its pages, what is written from what is seen, ranges, the open journal |
-| `daytime.rs` | The parts of the day, the clock, who is out when, the variant over a row, night's lights and eyeshine |
+| `daytime.rs` | The parts of the day, the clock, who is out when, the variant over a row, night's lights and eyeshine, the glow of dawn and dusk |
 | `prep.rs` | The prep screen: the chart, the wind, the region, the part of the day and the launch, picking two weapons, buying tags and launching |
 | `camera.rs` | Following the hunter, room ahead the way the hunter faces |
 | `hud.rs` | Health, stamina, shells or the bolt, the part of the day, the bank and the haul, the way home, the home screen |

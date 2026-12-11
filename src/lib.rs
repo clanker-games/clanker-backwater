@@ -782,6 +782,9 @@ impl Game for World {
             journal::draw(self, d);
             return;
         }
+        let (w, h) = Self::CANVAS_SIZE;
+        let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
+        terrain::draw_shine(&self.map, view, self.tick, d);
         tags::draw_warden(self, d);
         // Out of full day the world is under the lights (M6), and the noise,
         // the shots, the eyes and the marks are drawn over them, unlit, so the
@@ -805,6 +808,7 @@ impl Game for World {
         }
         wind::draw_drift(self, d);
         daytime::draw_light(self, d);
+        daytime::draw_glow(self, d);
         if lit {
             noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
             weapons::draw(&self.arms, self.tick, d);

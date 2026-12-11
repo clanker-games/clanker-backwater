@@ -96,6 +96,11 @@ impl DaytimeTuning {
 pub struct PartTuning {
     /// The light where no lamp reaches: white is full day, black no light.
     pub ambient: Color,
+    /// A color added over the whole lit view, so the low sun warms what the
+    /// ambient alone can only darken: dusk's water then reads red, not grey.
+    /// None adds nothing.
+    #[serde(default)]
+    pub glow: Option<Color>,
     /// Yards the hunter's lamp lights round the hunter; 0 is no lamp.
     pub lamp: f32,
     /// Yards the lamp's beam reaches the way the hunter aims, and degrees to
@@ -325,6 +330,7 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
     pub ambient: Color,
+    pub glow: Color,
     pub lamp: f32,
     pub beam: f32,
     pub beam_angle: f32,
@@ -357,6 +363,11 @@ pub fn light(world: &World) -> Light {
     let next = tuning.of(now.after(1));
     Light {
         ambient: mix_color(here.ambient, next.ambient, t),
+        glow: mix_color(
+            here.glow.unwrap_or(Color::BLACK),
+            next.glow.unwrap_or(Color::BLACK),
+            t,
+        ),
         lamp: mix(here.lamp, next.lamp, t),
         beam: mix(here.beam, next.beam, t),
         beam_angle: mix(here.beam_angle, next.beam_angle, t),
@@ -368,6 +379,22 @@ pub fn light(world: &World) -> Light {
 /// Whether the part darkens the world at all: an ambient short of white.
 pub fn lit(light: &Light) -> bool {
     light.ambient.r < 255 || light.ambient.g < 255 || light.ambient.b < 255
+}
+
+/// The part's glow over the lit view, added after the light layer and before
+/// the marks, so what warns is never tinted. Nothing where there is none.
+pub fn draw_glow(world: &World, d: &mut DrawList) {
+    let glow = light(world).glow;
+    if glow == Color::BLACK {
+        return;
+    }
+    let (w, h) = <World as Game>::CANVAS_SIZE;
+    d.rect(
+        Rect::new(world.camera.x, world.camera.y, w as f32, h as f32),
+        glow,
+    )
+    .blend(Blend::Add)
+    .tag("glow", 0);
 }
 
 /// The light layer over the world drawn so far: the ambient, the hunter's lamp

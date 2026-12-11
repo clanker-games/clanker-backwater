@@ -255,7 +255,8 @@ arrive_away = 60.0
 # prep and moves on a part each `part_time` seconds, night into dawn again; the
 # light turns to the next part's over the last `fade` seconds. Scenarios run in
 # `start`. In each part: `ambient` is the light where no lamp reaches ("#ffffff"
-# is full day, no lights at all); `lamp`, `beam` (yards) and `beam_angle`
+# is full day, no lights at all); `glow`, where given, a color added over the
+# lit view, the low sun's warmth (art pass); `lamp`, `beam` (yards) and `beam_angle`
 # (degrees each side of the aim) are the hunter's lamp; `lantern` the boat's;
 # `eyeshine` the yards inside which eyes shine back at the hunter; `rep` times a
 # kill's reputation; `out` how many of each the hunt holds. The species tables
@@ -269,7 +270,8 @@ part_time = 900.0
 fade = 60.0
 
 [daytime.dawn]
-ambient = "#d6bcc6"
+ambient = "#c4bcd0"
+glow = "#10101c"
 lamp = 0.0
 beam = 0.0
 beam_angle = 0.0
@@ -304,7 +306,8 @@ basking = true
 wander = 3.0
 
 [daytime.dusk]
-ambient = "#dcab8c"
+ambient = "#e8987e"
+glow = "#1e0a04"
 lamp = 0.0
 beam = 0.0
 beam_angle = 0.0

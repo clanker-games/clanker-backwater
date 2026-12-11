@@ -15,6 +15,7 @@ use crate::weapons::Weapon;
 pub const INK: Color = Color::hex(0x1a1c2c);
 pub const CREAM: Color = Color::hex(0xf2efe0);
 pub const RED: Color = Color::hex(0xd4594a);
+pub const RED_DARK: Color = Color::hex(0xa3343a);
 pub const YELLOW: Color = Color::hex(0xe8b83f);
 pub const GREY: Color = Color::hex(0x6b6e78);
 
@@ -157,9 +158,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
             .iter()
             .map(|species| species.name().to_uppercase())
             .collect();
+        // Quiet, in the darker red, so it is there to read without shouting
+        // over the view (art pass); the poached word stays loud.
         let line = format!("NO TAG {}", names.join(" "));
         let x = w as f32 - 12.0 - line.len() as f32 * 8.0;
-        say_small(d, vec2(x, 52.0), &line, RED, "no_tag");
+        say_small(d, vec2(x, 52.0), &line, RED_DARK, "no_tag");
     }
     if !world.haul.is_empty() {
         let rep: u32 = world.haul.iter().map(|take| take.rep).sum();
