@@ -4,6 +4,13 @@
 # The shotgun: the engine's gunshot, a bigger, duller gun than its pistol.
 shotgun = { preset = "gunshot", pitch = 0.6, stretch = 1.5, energy = -21, vary = 1.0 }
 
+# The rifle (M3): the same gunshot, higher and sharper than the shotgun's, with a
+# longer tail, since it carries across the whole swamp.
+rifle = { preset = "gunshot", pitch = 0.9, stretch = 1.9, energy = -20, vary = 1.0 }
+
+# The rifle's bolt worked: back and home, two small knocks on steel.
+bolt = { preset = "knock", pitch = 2.0, stretch = 0.8, energy = -31, vary = 1.0 }
+
 # Two shells pushed into the breech and the action closed: a knock on steel.
 reload = { preset = "knock", pitch = 1.6, stretch = 0.6, energy = -30, vary = 1.0 }
 

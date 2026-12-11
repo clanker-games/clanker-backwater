@@ -3,8 +3,10 @@
 # again when it changes; `cargo sim --set key=value` overrides one value a run.
 
 bg_color = "#202838"
-# Where the game starts: clearing, deer, hog, gator, pond or empty (src/scenarios.rs).
-start = "clearing"
+# Where the game starts: prep, the game (the prep screen, then a hunt from the
+# launch), or a scenario for tuning: hunt, clearing, deer, hog, gator, pond or
+# empty (src/scenarios.rs). In a scenario, Enter after a death starts it again.
+start = "prep"
 # Every animal's rings in the window too, while tuning. Always in --overlay.
 show_rings = false
 
@@ -96,10 +98,29 @@ thrust_wind = 0.4
 thrust_gap = 0.4
 recover_bonus = 1.75
 knife_noise = 5.0
+rifle_rep = 1.0
 shotgun_rep = 2.5
 knife_rep = 5.0
 clean_bonus = 1.25
 trace_time = 0.12
+
+# Granddaddy's scoped rifle (M3): one bullet, far, loud, then the bolt. The
+# scope, on the right button, slides the view toward the pointer.
+[rifle]
+damage = 5.0
+range = 120.0
+noise = 120.0
+bolt = 1.5
+scope_reach = 60.0
+scope_part = 1.0
+
+# The hunt (M3): the loadout of a new game, the launch, taking a body.
+[hunt]
+loadout = ["rifle", "shotgun"]
+launch_reach = 4.0
+take_reach = 2.5
+take_noise = 3.0
+screen_wait = 0.5
 
 [camera]
 lead = 12.0
@@ -113,8 +134,10 @@ refill = true
 arrive_every = 20.0
 arrive_away = 60.0
 
+# `cash` is what an animal's meat and hide fetch at the launch, in dollars.
+# `body_time` is the seconds a body lies before the swamp takes it.
 [species]
-body_time = 20.0
+body_time = 120.0
 
 [species.deer]
 hearing = 1.4
@@ -125,6 +148,7 @@ attack = 0.0
 aggression = 0.0
 hp = 3.0
 rep = 15
+cash = 30
 telegraph = 0.0
 recover = 0.0
 stun = 0.0
@@ -160,6 +184,7 @@ attack = 6.0
 aggression = 0.6
 hp = 6.0
 rep = 40
+cash = 50
 telegraph = 0.5
 recover = 1.0
 stun = 2.5
@@ -199,6 +224,7 @@ attack = 4.0
 aggression = 0.8
 hp = 15.0
 rep = 80
+cash = 150
 telegraph = 0.6
 recover = 2.0
 stun = 0.0

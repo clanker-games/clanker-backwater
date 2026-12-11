@@ -125,6 +125,7 @@ fn a_careful_hunter_with_only_the_knife_kills_the_hog_in_15_to_45_seconds() {
             ..backwater::Tuning::default()
         };
         tuning.clearing.refill = false;
+        tuning.hunt.loadout = [Weapon::Shotgun, Weapon::Knife];
         let mut world = World::new(seed, tuning);
         step(
             &mut world,

@@ -1,6 +1,8 @@
-//! The shotgun and the knife (design, "Weapons and tools").
+//! The arms: the loadout of two picked at prep, the shotgun and the knife here,
+//! the rifle in `rifle.rs` (design, "Weapons and tools").
 //!
-//! The left button attacks with what is in hand; `1`, `2` or the wheel swap.
+//! The left button attacks with what is in hand; `1` takes the loadout's first
+//! weapon, `2` its second, and the wheel swaps them.
 //! The shotgun holds two shells and fires a fan of pellets, terrible up close
 //! and weak past its `range`; `b`, or a pull on an empty gun, loads it a shell at
 //! a time, slowly. The knife slashes on the left button and thrusts on the
@@ -22,16 +24,22 @@ use crate::{Event, World, steps, yd};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Weapon {
+    Rifle,
     Shotgun,
     Knife,
 }
 
 impl Weapon {
+    /// Every weapon so far, loudest first: the order of the prep screen's cards
+    /// and of a loadout.
+    pub const ALL: [Weapon; 3] = [Weapon::Rifle, Weapon::Shotgun, Weapon::Knife];
+
     /// How loud it is, the order a kill's multiplier is taken in.
-    fn rank(self) -> u32 {
+    pub fn rank(self) -> u32 {
         match self {
             Weapon::Knife => 0,
             Weapon::Shotgun => 1,
+            Weapon::Rifle => 2,
         }
     }
 
@@ -45,6 +53,7 @@ impl Weapon {
 
     pub fn name(self) -> &'static str {
         match self {
+            Weapon::Rifle => "RIFLE",
             Weapon::Shotgun => "SHOTGUN",
             Weapon::Knife => "KNIFE",
         }
@@ -84,6 +93,7 @@ pub struct WeaponsTuning {
     pub knife_noise: f32,
     /// Reputation times these by the loudest weapon of an encounter, and times
     /// `clean_bonus` when it cost the hunter no harm.
+    pub rifle_rep: f32,
     pub shotgun_rep: f32,
     pub knife_rep: f32,
     pub clean_bonus: f32,
@@ -94,6 +104,7 @@ pub struct WeaponsTuning {
 impl WeaponsTuning {
     pub fn multiplier(&self, weapon: Weapon) -> f32 {
         match weapon {
+            Weapon::Rifle => self.rifle_rep,
             Weapon::Shotgun => self.shotgun_rep,
             Weapon::Knife => self.knife_rep,
         }
@@ -120,6 +131,8 @@ pub struct Swing {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Arms {
+    /// The two weapons picked at prep, loudest first: `1` and `2`.
+    pub loadout: [Weapon; 2],
     pub held: Weapon,
     pub shells: u32,
     /// Loading: steps into the shell going in, while it is loading.
@@ -134,12 +147,19 @@ pub struct Arms {
     pub swings: Vec<Swing>,
     /// Steps counted, for the traces.
     pub tick: u32,
+    /// Steps left of the rifle's bolt, after a shot.
+    pub bolt: u32,
+    /// Looking through the rifle's scope, and the pixels it slides the view.
+    pub scoped: bool,
+    pub scope: Vec2,
 }
 
 impl Arms {
-    pub fn new(tuning: &WeaponsTuning) -> Arms {
+    /// The arms of a hunt with `loadout`, the first in hand.
+    pub fn new(tuning: &WeaponsTuning, loadout: [Weapon; 2]) -> Arms {
         Arms {
-            held: Weapon::Shotgun,
+            loadout,
+            held: loadout[0],
             shells: tuning.shells,
             loading: None,
             gap: 0,
@@ -148,6 +168,9 @@ impl Arms {
             traces: Vec::new(),
             swings: Vec::new(),
             tick: 0,
+            bolt: 0,
+            scoped: false,
+            scope: Vec2::ZERO,
         }
     }
 }
@@ -164,16 +187,14 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
     arms.gap = arms.gap.saturating_sub(1);
     arms.kick = arms.kick.saturating_sub(1);
 
-    // Swapping.
+    // Swapping, between the two of the loadout.
+    let [first, second] = arms.loadout;
     let want = if pressed.digit(1) {
-        Some(Weapon::Shotgun)
+        Some(first)
     } else if pressed.digit(2) {
-        Some(Weapon::Knife)
+        Some(second)
     } else if input.wheel != 0 {
-        Some(match arms.held {
-            Weapon::Shotgun => Weapon::Knife,
-            Weapon::Knife => Weapon::Shotgun,
-        })
+        Some(if arms.held == first { second } else { first })
     } else {
         None
     };
@@ -185,12 +206,16 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
         arms.thrust_wind = 0;
     }
 
+    crate::rifle::bolt(world, events);
+    crate::rifle::scope(world, input);
+    let arms = &mut world.arms;
     if world.hunter.rolling() || world.hunter.held_by.is_some() {
         arms.thrust_wind = 0;
         return;
     }
 
     match arms.held {
+        Weapon::Rifle => crate::rifle::step(world, pressed, events),
         Weapon::Shotgun => {
             if pressed.mouse_left && arms.gap == 0 {
                 if arms.shells > 0 {
@@ -249,7 +274,7 @@ pub fn falloff(distance: f32, range: f32) -> f32 {
 }
 
 /// Where a ray from `from` along `dir` first meets a circle, as a distance.
-fn ray_circle(from: Vec2, dir: Vec2, center: Vec2, radius: f32) -> Option<f32> {
+pub(crate) fn ray_circle(from: Vec2, dir: Vec2, center: Vec2, radius: f32) -> Option<f32> {
     let to = center - from;
     let along = to.dot(dir);
     if along < 0.0 {
@@ -276,6 +301,7 @@ fn fire(world: &mut World, tuning: &WeaponsTuning, events: &mut Vec<Event>) {
     events.push(Event::Shot {
         x: muzzle.x,
         y: muzzle.y,
+        weapon: Weapon::Shotgun,
     });
     world
         .noises

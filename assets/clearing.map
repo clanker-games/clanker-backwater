@@ -4,8 +4,10 @@
 # to everything but the gator; a ring of shallows round it is not, and a step or
 # a run there is a splash (M2). A trail comes down from the north to a dock out
 # over the pond; dry brush lies to the north-east and round the island of woods;
-# mud lies on the south-west bank. Spawns: the hunter's start, the deer, the hog
-# and the gator. Each kind's noise and speed are in `tuning.toml`'s `[terrain]`.
+# mud lies on the south-west bank. A creek comes in from the west edge to a
+# landing, the boat launch, where a hunt starts and ends (M3); it does not reach
+# the pond, so the gator cannot either. Spawns: the hunter's start for the
+# scenarios, the launch, the deer, the hog and the gator. Each kind's noise and speed are in `tuning.toml`'s `[terrain]`.
 
 kind grass
 kind woods solid
@@ -45,6 +47,7 @@ legend @ = grass + start
 legend d = grass + deer
 legend h = grass + hog
 legend G = water + gator
+legend L = boardwalk + launch
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTT...TTT
@@ -64,8 +67,8 @@ TTTT..........d.....................:...................TTTT
 TTTTT...............................:...................TTTT
 TTTTT..............................:.....................TTT
 TTTTT..............................:......................TT
-TTTTT.........................@....:.......................T
-TTTTT..............................:.......................T
+~~~~L.........................@....:.......................T
+~~~~=..............................:.......................T
 TTTT..............................:........,,,,,,..........T
 TTT...............................:..,,,,,,,~~~~,,,,.......T
 TT................................:..,,,,,,~~~~~~~~,,.....TT

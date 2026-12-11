@@ -4,10 +4,12 @@
 #![allow(dead_code)]
 
 use backwater::animals::{Animal, Species, State};
+use backwater::weapons::Weapon;
 use backwater::{Event, Tuning, World, yd};
 use engine::prelude::*;
 
-/// The world of a scenario, seed 1, with no animals walking in.
+/// The world of a scenario, seed 1, with no animals walking in, and the shotgun
+/// and the knife on `1` and `2`, as M1 and M2 had them.
 pub fn world(start: &str) -> World {
     world_with(start, |_| {})
 }
@@ -19,6 +21,7 @@ pub fn world_with(start: &str, change: impl FnOnce(&mut Tuning)) -> World {
         ..Tuning::default()
     };
     tuning.clearing.refill = false;
+    tuning.hunt.loadout = [Weapon::Shotgun, Weapon::Knife];
     change(&mut tuning);
     World::new(1, tuning)
 }
@@ -29,6 +32,9 @@ pub fn step(world: &mut World, input: Input) -> Vec<Event> {
     world.step(&input, &mut events);
     if let Err(problem) = world.check_invariants() {
         panic!("step {}: {problem}", world.tick);
+    }
+    if let Err(problem) = check_saves(world, &events) {
+        panic!("step {}: {problem:?}", world.tick);
     }
     events
 }

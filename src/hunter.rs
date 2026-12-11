@@ -388,6 +388,18 @@ pub fn draw(hunter: &Hunter, arms: &Arms, d: &mut DrawList) {
     if !hunter.rolling() && !dead {
         let side = face.perpendicular() * 2.0;
         match arms.held {
+            Weapon::Rifle => {
+                let from = pos + face * 2.0 + side;
+                let to = pos + face * (15.0 - arms.kick as f32) + side;
+                d.stroke(&[from, to], 2.0, Color::hex(0x6b4a33))
+                    .tag("weapon", 0);
+                d.stroke(
+                    &[from + face * 5.0, from + face * 9.0],
+                    2.0,
+                    Color::hex(0x45475a),
+                )
+                .tag("weapon", 0);
+            }
             Weapon::Shotgun => {
                 let from = pos + face * 3.0 + side;
                 let to = pos + face * (11.0 - arms.kick as f32) + side;

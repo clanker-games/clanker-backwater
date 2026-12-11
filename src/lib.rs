@@ -1,7 +1,9 @@
 //! Backwater: a top-down swamp hunting game. M1 is the combat slice: one
 //! clearing with a pond's edge, the shotgun and the knife, deer and a hog. M2
 //! adds the ground, trail, brush, shallows, mud and a dock, each with its noise
-//! and speed, splashes, and the gator in the pond.
+//! and speed, splashes, and the gator in the pond. M3 makes it a hunt: prep and
+//! the loadout of two, the boat launch, the haul, the return to the bank, death
+//! that loses the haul, a save, and the scoped rifle.
 //!
 //! `World` holds the systems, a module each, and `step` and `draw` call them in a
 //! fixed order. The design speaks yards and seconds and so does `tuning.toml`; the
@@ -17,16 +19,22 @@ pub mod deer;
 pub mod gator;
 pub mod hog;
 pub mod hud;
+pub mod hunt;
 pub mod hunter;
 pub mod noise;
+pub mod prep;
+pub mod rifle;
 pub mod scenarios;
 pub mod terrain;
 pub mod weapons;
 
 use animals::{Animal, Species, SpeciesTable};
 use camera::CameraTuning;
+use hunt::{Bank, HuntTuning, Phase, Take};
 use hunter::{Hunter, HunterTuning};
 use noise::{NoiseTuning, Noises};
+use prep::Prep;
+use rifle::RifleTuning;
 use scenarios::ClearingTuning;
 use terrain::TerrainTuning;
 use weapons::{Arms, Weapon, WeaponsTuning};
@@ -58,7 +66,7 @@ pub fn steps(seconds: f32) -> u32 {
 pub struct Tuning {
     /// The clear color, under the map.
     pub bg_color: Color,
-    /// Where the game starts: a scenario of `scenarios.rs`.
+    /// Where the game starts: `prep`, the game, or a scenario of `scenarios.rs`.
     pub start: String,
     /// Draws every animal's rings in the window too, while the game is tuned.
     /// They are always in the debug layer, which `sim --overlay` shows.
@@ -67,6 +75,8 @@ pub struct Tuning {
     pub noise: NoiseTuning,
     pub terrain: TerrainTuning,
     pub weapons: WeaponsTuning,
+    pub rifle: RifleTuning,
+    pub hunt: HuntTuning,
     pub camera: CameraTuning,
     pub clearing: ClearingTuning,
     pub species: SpeciesTable,
@@ -95,11 +105,14 @@ pub enum Event {
         x: f32,
         y: f32,
     },
-    /// The shotgun fired, from `x`, `y`.
+    /// A gun fired, from `x`, `y`.
     Shot {
         x: f32,
         y: f32,
+        weapon: Weapon,
     },
+    /// The rifle's bolt closed on the next round.
+    BoltWorked,
     /// The knife slashed or thrust.
     Slashed,
     Thrust,
@@ -162,8 +175,40 @@ pub enum Event {
     },
     /// The hunter died.
     Died,
-    /// The clearing began again after a death.
+    /// The clearing began again after a death, in a scenario start.
     Restarted,
+    /// At prep, a weapon picked for the loadout, or put back.
+    Picked {
+        weapon: Weapon,
+    },
+    PutBack {
+        weapon: Weapon,
+    },
+    /// The boat put in at the launch with this loadout: a hunt began.
+    Launched {
+        loadout: [Weapon; 2],
+    },
+    /// A body taken into the haul, and what it will bring.
+    Took {
+        animal: u32,
+        species: Species,
+        rep: u32,
+        cash: u32,
+    },
+    /// Home at the launch with the haul: its bodies, reputation and cash banked.
+    Returned {
+        taken: u32,
+        rep: u32,
+        cash: u32,
+    },
+    /// The haul carried, lost with the hunter.
+    HaulLost {
+        taken: u32,
+        rep: u32,
+        cash: u32,
+    },
+    /// Back to prep, after a return or a death.
+    Prepping,
 }
 
 /// The whole state of the game.
@@ -172,6 +217,23 @@ pub struct World {
     pub rng: Rng,
     pub tuning: Tuning,
     pub ids: Ids,
+    /// Prep, the hunt or home, and the step it began on.
+    pub phase: Phase,
+    pub phase_at: u32,
+    /// The scenario the hunt in hand began from: `hunt` from the launch, or one
+    /// a start names.
+    pub scenario: String,
+    /// What is kept between hunts, and saved.
+    pub bank: Bank,
+    /// The bodies carried, and those the last return sold, for its screen.
+    pub haul: Vec<Take>,
+    pub ledger: Vec<Take>,
+    /// Bodies lost at the last death, and whether the death has been counted.
+    pub lost: u32,
+    pub mourned: bool,
+    pub prep: Prep,
+    /// The boat launch.
+    pub launch: Vec2,
     /// Steps since the world began or began again.
     pub tick: u32,
     pub map: Map,
@@ -183,11 +245,6 @@ pub struct World {
     /// whole pixels.
     pub view: Vec2,
     pub camera: Vec2,
-    /// Reputation earned, kept through deaths.
-    pub rep: u32,
-    /// Kills by species, kept through deaths.
-    pub kills: Vec<(Species, u32)>,
-    pub deaths: u32,
     /// Steps until the next animal may arrive, while the clearing is short of one.
     pub arrive_in: u32,
     /// The input of the last step, for `newly_pressed`.
@@ -214,15 +271,68 @@ impl World {
         self.animals.iter().find(|animal| animal.id == id)
     }
 
-    /// The clearing again after a death, with the reputation and the kills kept.
-    fn restart(&mut self, events: &mut Vec<Event>) {
-        let seed = u64::from(self.rng.u32()) | (u64::from(self.deaths) << 32);
-        let mut fresh = World::new(seed, self.tuning.clone());
-        fresh.rep = self.rep;
-        fresh.kills = std::mem::take(&mut self.kills);
-        fresh.deaths = self.deaths;
+    /// A world from a seed, the bank kept, at prep or in the scenario `start`.
+    pub fn begin(seed: u64, tuning: Tuning, bank: Bank, start: &str) -> World {
+        let map = Map::load::<Self>("clearing");
+        let launch = hunt::launch_point(&map).unwrap_or_else(|| {
+            let (cw, ch) = map.cell_size();
+            vec2(
+                (map.width() * cw) as f32 / 2.0,
+                (map.height() * ch) as f32 / 2.0,
+            )
+        });
+        let phase = if start == "prep" {
+            Phase::Prep
+        } else {
+            Phase::Hunt
+        };
+        let mut world = World {
+            rng: Rng::new(seed),
+            hunter: Hunter::new(launch, &tuning.hunter),
+            arms: Arms::new(&tuning.weapons, bank.loadout),
+            prep: Prep::new(bank.loadout),
+            tuning,
+            ids: Ids::default(),
+            phase,
+            phase_at: 0,
+            scenario: start.to_string(),
+            bank,
+            haul: Vec::new(),
+            ledger: Vec::new(),
+            lost: 0,
+            mourned: false,
+            launch,
+            tick: 0,
+            map,
+            animals: Vec::new(),
+            noises: Noises::default(),
+            view: Vec2::ZERO,
+            camera: Vec2::ZERO,
+            arrive_in: 0,
+            prev_input: Input::default(),
+            bursts: Vec::new(),
+        };
+        if phase == Phase::Hunt {
+            scenarios::build(&mut world, start);
+        }
+        world.view = camera::target(&world, world.hunter.pos());
+        world.camera = vec2(world.view.x.round(), world.view.y.round());
+        world
+    }
+
+    /// The seed of the next world: drawn from this one, and the run's count.
+    fn next_seed(&mut self) -> u64 {
+        let runs = self.bank.hunts + self.bank.deaths;
+        u64::from(self.rng.u32()) | (u64::from(runs) << 32)
+    }
+
+    /// A new world from this one, the bank and the tuning kept.
+    fn renew(&mut self, start: &str, input: &Input) {
+        let seed = self.next_seed();
+        let bank = self.bank.clone();
+        let mut fresh = World::begin(seed, self.tuning.clone(), bank, start);
+        fresh.prev_input = *input;
         *self = fresh;
-        events.push(Event::Restarted);
     }
 }
 
@@ -267,31 +377,9 @@ impl Game for World {
     type Frame = DrawList;
 
     fn new(seed: u64, tuning: Tuning) -> Self {
-        let map = Map::load::<Self>("clearing");
-        let mut world = World {
-            rng: Rng::new(seed),
-            hunter: Hunter::new(Vec2::ZERO, &tuning.hunter),
-            arms: Arms::new(&tuning.weapons),
-            tuning,
-            ids: Ids::default(),
-            tick: 0,
-            map,
-            animals: Vec::new(),
-            noises: Noises::default(),
-            view: Vec2::ZERO,
-            camera: Vec2::ZERO,
-            rep: 0,
-            kills: Vec::new(),
-            deaths: 0,
-            arrive_in: 0,
-            prev_input: Input::default(),
-            bursts: Vec::new(),
-        };
-        let start = world.tuning.start.clone();
-        scenarios::build(&mut world, &start);
-        world.view = camera::target(&world, world.hunter.pos());
-        world.camera = vec2(world.view.x.round(), world.view.y.round());
-        world
+        let bank = Bank::new(&tuning.hunt);
+        let start = tuning.start.clone();
+        World::begin(seed, tuning, bank, &start)
     }
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
@@ -300,10 +388,44 @@ impl Game for World {
         self.bursts.retain(|burst| !burst.finished(self.tick));
         self.noises.begin_step(&self.tuning.noise);
 
+        match self.phase {
+            Phase::Prep => {
+                if prep::step(self, &pressed, events) {
+                    if let Some(loadout) = self.prep.loadout() {
+                        self.bank.loadout = loadout;
+                    }
+                    let loadout = self.bank.loadout;
+                    self.renew("hunt", input);
+                    events.push(Event::Launched { loadout });
+                    return;
+                }
+                self.prev_input = *input;
+                return;
+            }
+            Phase::Home => {
+                if pressed.start && hunt::screen_done(self) {
+                    self.renew("prep", input);
+                    events.push(Event::Prepping);
+                    return;
+                }
+                self.prev_input = *input;
+                return;
+            }
+            Phase::Hunt => {}
+        }
+
         if self.hunter.dead {
+            hunt::died(self, events);
             self.hunter.dead_for += 1;
-            if pressed.start && self.hunter.dead_for > steps(0.5) {
-                self.restart(events);
+            if pressed.start && self.hunter.dead_for > steps(self.tuning.hunt.screen_wait) {
+                if self.tuning.start == "prep" {
+                    self.renew("prep", input);
+                    events.push(Event::Prepping);
+                } else {
+                    let scenario = self.scenario.clone();
+                    self.renew(&scenario, input);
+                    events.push(Event::Restarted);
+                }
                 return;
             }
             // The animals go on about their business round the body.
@@ -325,8 +447,19 @@ impl Game for World {
             &mut self.noises,
             events,
         );
+        let mut pressed = pressed;
+        if hunt::interact(self, &pressed, events) {
+            pressed.b = false;
+        }
+        if self.phase != Phase::Hunt {
+            self.prev_input = *input;
+            return;
+        }
         weapons::step(self, input, &pressed, events);
         animals::step(self, events);
+        if self.hunter.dead {
+            hunt::died(self, events);
+        }
         scenarios::refill(self, events);
         camera::follow(self);
         self.prev_input = *input;
@@ -336,6 +469,12 @@ impl Game for World {
         d.clear(self.tuning.bg_color);
         d.camera(self.camera);
         d.tiles(&self.map);
+        hunt::draw_launch(self, d);
+        if self.phase == Phase::Prep {
+            d.camera(Vec2::ZERO);
+            prep::draw(self, d);
+            return;
+        }
         noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
         animals::draw_shadows(self, d);
         hunter::draw_shadow(&self.hunter, d);
@@ -348,10 +487,15 @@ impl Game for World {
         animals::draw_marks(self, d);
         animals::draw_rings(self, d);
         d.camera(Vec2::ZERO);
+        if self.phase == Phase::Home {
+            hud::draw_home(self, d);
+            return;
+        }
         hud::draw(self, d);
     }
 
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {
+        d.camera(Vec2::ZERO);
         hud::draw_cursor(self, pointer, d);
     }
 
@@ -398,12 +542,18 @@ impl Game for World {
                 burst.start
             ));
         }
+        hunt::check(self)?;
         animals::check(self)
     }
 
     fn sound(event: &Event) -> Option<&'static str> {
         match event {
+            Event::Shot {
+                weapon: Weapon::Rifle,
+                ..
+            } => Some("rifle"),
             Event::Shot { .. } => Some("shotgun"),
+            Event::BoltWorked => Some("bolt"),
             Event::Slashed => Some("slash"),
             Event::Thrust => Some("thrust"),
             Event::Loaded { .. } => Some("reload"),
@@ -416,9 +566,30 @@ impl Game for World {
 
     fn sound_at(event: &Event) -> Option<(f32, f32)> {
         match *event {
-            Event::Shot { x, y } | Event::Splashed { x, y } => Some((x, y)),
+            Event::Shot { x, y, .. } | Event::Splashed { x, y } => Some((x, y)),
             _ => None,
         }
+    }
+
+    /// A save after a return home, which banks the haul, and after a death,
+    /// which counts it (design, "On Clanker Engine": saving at the launch).
+    fn saves(event: &Event) -> bool {
+        matches!(event, Event::Returned { .. } | Event::Died)
+    }
+
+    fn save(&self) -> Option<Save> {
+        Some(Save::of(&self.bank))
+    }
+
+    /// `new`, with the bank put back.
+    fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
+        let bank: Bank = save.read()?;
+        let [first, second] = bank.loadout;
+        if first == second {
+            return Err(format!("the saved loadout is the {first:?} twice"));
+        }
+        let start = tuning.start.clone();
+        Ok(World::begin(seed, tuning, bank, &start))
     }
 
     fn ear(&self, _seat: u32) -> Option<(f32, f32)> {

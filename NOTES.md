@@ -21,9 +21,14 @@ v0.3, dated today, and commits nothing. -->
 - The ground matters: mud is quiet but slow, brush is loud, the deer trail is quiet, the boardwalk is quick but loud, and anything moving through water splashes.
 - A gator lies in the pond with only its eyes showing. It hears a splash from far off, goes still at a gunshot, and opens its jaws wide before it lunges. If it bites, roll to break out of its death roll before it bites again; after a lunge its flank is open.
 - Running animals trample loudly enough to be heard, and a deer that bolts through the shallows can wake the gator.
+- Each hunt starts at a boat launch. Kills stay where they fall until you walk up and take them with X; take your haul back to the boat and press X to bring home its reputation and cash.
+- Die and the haul is lost, but everything already banked stays.
+- Before each hunt, pick two of your three weapons: the rifle, the shotgun or the knife.
+- The rifle: one shot that carries far and kills a deer outright, then a pause to work the bolt. Hold the right button to look down the scope toward the mouse. Every animal in the clearing hears it.
 
 ## Interface
 
 - Health, stamina, the weapon in hand and its shells, and your reputation on screen. Aim with the mouse; swap weapons with 1, 2 or the wheel; Enter starts again after a death.
+- A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die.
 
 ## Fixes

@@ -93,7 +93,10 @@ fn a_deer_with_its_head_down_lets_a_sneak_from_behind_reach_it_and_the_knife_kil
     });
     // 15 × 5.0 for the knife × 1.25 for no harm taken.
     assert_eq!(killed, Some((94, Weapon::Knife, true)));
-    assert_eq!(world.rep, 94);
+    // The body carries it; nothing is banked until the haul is home.
+    let body = first(&world, Species::Deer);
+    assert_eq!(body.kill.map(|kill| kill.rep), Some(94));
+    assert_eq!(world.bank.rep, 0);
 }
 
 #[test]

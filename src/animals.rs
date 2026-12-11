@@ -61,6 +61,8 @@ pub struct SpeciesTuning {
     pub aggression: f32,
     pub hp: f32,
     pub rep: u32,
+    /// Dollars its meat and hide fetch at the launch.
+    pub cash: u32,
     /// How long its move is shown before it starts, and how long it is open
     /// after; a stun is the recover after a charge into something solid.
     pub telegraph: f32,
@@ -198,6 +200,18 @@ pub struct Animal {
     pub home: Vec2,
     /// Steps it keeps still, holding as the gator does at a shot.
     pub still: u32,
+    /// Its death, once it is a body: what it earned and how.
+    pub kill: Option<Kill>,
+}
+
+/// A kill: the reputation it earned, by the loudest weapon of its encounter,
+/// and whether the hunter took no harm in it. The body carries it until it is
+/// taken into the haul (`hunt.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Kill {
+    pub rep: u32,
+    pub weapon: Weapon,
+    pub clean: bool,
 }
 
 impl Animal {
@@ -227,6 +241,7 @@ impl Animal {
             stampede_in: 0,
             home: pos,
             still: 0,
+            kill: None,
         }
     }
 
@@ -624,11 +639,11 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
         let rep = rep.round() as u32;
         let species = animal.species;
         let id = animal.id;
-        world.rep += rep;
-        match world.kills.iter_mut().find(|(kind, _)| *kind == species) {
-            Some((_, count)) => *count += 1,
-            None => world.kills.push((species, 1)),
-        }
+        animal.kill = Some(Kill {
+            rep,
+            weapon: loudest,
+            clean,
+        });
         events.push(Event::Killed {
             animal: id,
             species,

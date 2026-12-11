@@ -1,6 +1,7 @@
 //! The camera: it follows the hunter, leans a little toward where the hunter
-//! aims, so more of the clearing shows ahead, and never shows past the map's
-//! edge (design, "On Clanker Engine").
+//! aims, so more of the clearing shows ahead, slides toward the pointer while
+//! the rifle's scope is up, and never shows past the map's edge (design, "On
+//! Clanker Engine").
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -17,11 +18,11 @@ pub struct CameraTuning {
 }
 
 /// Where the view's top-left should be with the hunter at `pos`: the hunter
-/// in the middle, leaned toward the aim, kept on the map.
+/// in the middle, leaned toward the aim and slid by the scope, kept on the map.
 pub fn target(world: &World, pos: Vec2) -> Vec2 {
     let (w, h) = <World as Game>::CANVAS_SIZE;
     let (w, h) = (w as f32, h as f32);
-    let center = pos + world.hunter.facing() * yd(world.tuning.camera.lead);
+    let center = pos + world.hunter.facing() * yd(world.tuning.camera.lead) + world.arms.scope;
     let area = world.map_rect();
     let x = (center.x - w / 2.0).clamp(area.x, (area.x + area.w - w).max(area.x));
     let y = (center.y - h / 2.0).clamp(area.y, (area.y + area.h - h).max(area.y));

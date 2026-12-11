@@ -99,7 +99,7 @@ fn run(script: &str) -> Run<World> {
 #[test]
 fn the_same_input_plays_the_same_game_and_a_snapshot_restores_it() {
     let run = run(
-        "down:60 right+a:90 mouse_left@500,100:2 wait:30 mouse_left@500,100:2 b:5 wait:120 2:1 left+mouse_right:200",
+        "wait:40 start down:60 right+a:90 mouse_left@500,100:2 wait:30 mouse_left@500,100:2 b:5 wait:120 2:1 left+mouse_right:200",
     );
     assert_eq!(check_per_step(&run), Ok(()));
     assert!(check_determinism(&run).is_ok());
@@ -115,6 +115,28 @@ fn random_input_never_breaks_a_rule() {
         moves: false,
         start: BatchStart::Seed {
             tuning: Tuning::default(),
+        },
+    };
+    let outcome = fuzz(&batch);
+    if let Some(failure) = &outcome.failure {
+        panic!("run {}: {}", failure.run, failure.failure);
+    }
+}
+
+/// The same from the boat launch with the rifle in hand, so the scope, the bolt,
+/// taking bodies and heading home are all in reach of random input.
+#[test]
+fn random_input_on_the_hunt_never_breaks_a_rule() {
+    let batch = Batch::<World> {
+        seed: 11,
+        runs: 12,
+        frames: 1800,
+        moves: false,
+        start: BatchStart::Seed {
+            tuning: Tuning {
+                start: "hunt".to_string(),
+                ..Tuning::default()
+            },
         },
     };
     let outcome = fuzz(&batch);

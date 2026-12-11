@@ -1,6 +1,8 @@
 //! Where the game starts (`start` in `tuning.toml`) and who comes into the
 //! clearing while it runs.
 //!
+//! - `hunt`: a hunt, from the launch: the clearing's animals as `clearing` has
+//!   them, the hunter stepping off the boat. What prep launches.
 //! - `clearing`: the hunter at the map's start, the deer, the hog and the gator
 //!   at their spawns, and a new deer or hog walking in through the woods, far
 //!   from the hunter, whenever the clearing is short of one. The game. A gator
@@ -36,7 +38,7 @@ pub struct ClearingTuning {
 }
 
 /// The names `start` may take.
-pub const NAMES: [&str; 6] = ["clearing", "deer", "hog", "gator", "pond", "empty"];
+pub const NAMES: [&str; 7] = ["hunt", "clearing", "deer", "hog", "gator", "pond", "empty"];
 
 /// The middle of a cell of the map.
 fn cell_middle(world: &World, col: u32, row: u32) -> Vec2 {
@@ -63,7 +65,12 @@ pub fn build(world: &mut World, name: &str) {
     world.hunter.place(start);
     world.arrive_in = steps(world.tuning.clearing.arrive_every);
     match name {
-        "clearing" => {
+        "hunt" | "clearing" => {
+            if name == "hunt" {
+                let launch = world.launch;
+                world.hunter.place(launch);
+                world.hunter.aim = 0.0;
+            }
             let deer: Vec<Cell> = world.map.spawns_of("deer").collect();
             for cell in deer.into_iter().take(world.tuning.clearing.deer as usize) {
                 let at = world.map.cell_rect(cell).center();
@@ -130,7 +137,8 @@ pub fn add(world: &mut World, species: Species, at: Vec2) -> usize {
 /// comes in through the woods at the map's edge, far from the hunter, and walks
 /// in to graze.
 pub fn refill(world: &mut World, events: &mut Vec<Event>) {
-    if world.tuning.start != "clearing" || !world.tuning.clearing.refill {
+    let filled = matches!(world.scenario.as_str(), "hunt" | "clearing");
+    if !filled || !world.tuning.clearing.refill {
         return;
     }
     let count = |species: Species| {

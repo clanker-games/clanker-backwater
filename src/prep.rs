@@ -1,0 +1,169 @@
+//! Prep (design, "Core loop", M3): before a hunt the hunter picks two of the
+//! weapons owned to take into the swamp. A card a weapon, clicked or picked by
+//! its digit; a third pick puts back the one picked first; Enter launches the
+//! boat once two are picked. The loadout goes loudest first, so `1` is the
+//! louder of the two in the swamp.
+//!
+//! Prep grows in M5 and M6 (tags, the wind, the time of day and the launch); for
+//! now it is the loadout, and the bank to look at.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::hud::{CREAM, GREY, INK, YELLOW, say, say_small};
+use crate::weapons::Weapon;
+use crate::{Event, World};
+
+/// The picks so far, in the order they were made.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Prep {
+    pub picks: Vec<Weapon>,
+}
+
+impl Prep {
+    /// Prep offering a loadout again.
+    pub fn new(loadout: [Weapon; 2]) -> Prep {
+        Prep {
+            picks: loadout.to_vec(),
+        }
+    }
+
+    /// The two picked, loudest first, when two are.
+    pub fn loadout(&self) -> Option<[Weapon; 2]> {
+        let [a, b] = self.picks.as_slice() else {
+            return None;
+        };
+        Some(if a.rank() >= b.rank() {
+            [*a, *b]
+        } else {
+            [*b, *a]
+        })
+    }
+
+    /// A weapon picked, or put back if it was: a third pick puts back the first.
+    pub fn toggle(&mut self, weapon: Weapon, events: &mut Vec<Event>) {
+        if let Some(at) = self.picks.iter().position(|w| *w == weapon) {
+            self.picks.remove(at);
+            events.push(Event::PutBack { weapon });
+            return;
+        }
+        if self.picks.len() >= 2 {
+            let back = self.picks.remove(0);
+            events.push(Event::PutBack { weapon: back });
+        }
+        self.picks.push(weapon);
+        events.push(Event::Picked { weapon });
+    }
+}
+
+/// The weapons the hunter owns: from the start, the rifle, the shotgun and the
+/// knife (design, "Settled"). The revolver and the spear come with M7.
+pub fn owned(_world: &World) -> Vec<Weapon> {
+    Weapon::ALL.to_vec()
+}
+
+/// The card of the `i`th weapon owned, in the canvas.
+pub fn card(i: usize) -> Rect {
+    let (w, h, gap) = (184.0, 132.0, 20.0);
+    let x = (640.0 - (3.0 * w + 2.0 * gap)) / 2.0 + i as f32 * (w + gap);
+    Rect::new(x, 104.0, w, h)
+}
+
+/// One step of prep; true when Enter launches the hunt.
+pub fn step(world: &mut World, pressed: &Input, events: &mut Vec<Event>) -> bool {
+    let owned = owned(world);
+    for (i, weapon) in owned.iter().enumerate() {
+        let by_digit = pressed.digit(i + 1);
+        let by_click = pressed.mouse_left
+            && pressed
+                .pointer
+                .is_some_and(|(x, y)| card(i).contains(vec2(x as f32, y as f32)));
+        if by_digit || by_click {
+            world.prep.toggle(*weapon, events);
+        }
+    }
+    pressed.start && world.prep.loadout().is_some() && crate::hunt::screen_done(world)
+}
+
+/// What a card says of a weapon: its reach, how far it is heard, and the
+/// reputation it multiplies by.
+fn lines(world: &World, weapon: Weapon) -> [String; 3] {
+    let t = &world.tuning;
+    let (reach, noise) = match weapon {
+        Weapon::Rifle => (format!("REACH {} YD", t.rifle.range), t.rifle.noise),
+        Weapon::Shotgun => (
+            format!("REACH {} YD", t.weapons.range),
+            t.weapons.shot_noise,
+        ),
+        Weapon::Knife => ("REACH ARM'S LENGTH".to_string(), t.weapons.knife_noise),
+    };
+    [
+        reach,
+        format!("HEARD {noise} YD"),
+        format!("REP X{:.1}", t.weapons.multiplier(weapon)),
+    ]
+}
+
+pub fn draw(world: &World, d: &mut DrawList) {
+    let (w, h) = <World as Game>::CANVAS_SIZE;
+    let (w, h) = (w as f32, h as f32);
+    d.rect(Rect::new(0.0, 0.0, w, h), INK.with_alpha(200))
+        .tag("prep", 0);
+    let center = |text: &str, scale: f32| (w - text.len() as f32 * 8.0 * scale) / 2.0;
+
+    let title = "PICK TWO FOR THE SWAMP";
+    say(d, vec2(center(title, 2.0), 28.0), title, CREAM, "prep");
+    let bank = &world.bank;
+    let line = format!(
+        "REP {}   CASH ${}   HUNTS {}",
+        bank.rep, bank.cash, bank.hunts
+    );
+    say(d, vec2(center(&line, 2.0), 62.0), &line, YELLOW, "bank");
+
+    for (i, weapon) in owned(world).into_iter().enumerate() {
+        let rect = card(i);
+        let slot = world
+            .prep
+            .loadout()
+            .and_then(|pair| pair.iter().position(|w| *w == weapon))
+            .or_else(|| world.prep.picks.iter().position(|w| *w == weapon));
+        let picked = world.prep.picks.contains(&weapon);
+        let (fill, edge) = if picked {
+            (Color::hex(0x3a4a3f), YELLOW)
+        } else {
+            (Color::hex(0x2a2e3a), GREY)
+        };
+        d.rect(rect, fill).tag("card", i as u32);
+        d.rect_outline(rect, edge).tag("card", i as u32);
+        let name = weapon.name();
+        let x = rect.x + (rect.w - name.len() as f32 * 16.0) / 2.0;
+        say(d, vec2(x, rect.y + 14.0), name, CREAM, "card");
+        for (k, text) in lines(world, weapon).iter().enumerate() {
+            let x = rect.x + (rect.w - text.len() as f32 * 8.0) / 2.0;
+            say_small(
+                d,
+                vec2(x, rect.y + 48.0 + k as f32 * 16.0),
+                text,
+                CREAM,
+                "card",
+            );
+        }
+        let key = format!("KEY {}", i + 1);
+        let x = rect.x + (rect.w - key.len() as f32 * 8.0) / 2.0;
+        say_small(d, vec2(x, rect.y + rect.h - 18.0), &key, GREY, "card");
+        if let (true, Some(slot)) = (picked, slot) {
+            let badge = Rect::new(rect.x + rect.w - 22.0, rect.y - 8.0, 26.0, 22.0);
+            d.rect(badge, YELLOW).tag("slot", i as u32);
+            let text = format!("{}", slot + 1);
+            d.text_scaled(vec2(badge.x + 5.0, badge.y + 3.0), text, 2, INK)
+                .tag("slot", i as u32);
+        }
+    }
+
+    let hint = "CLICK A CARD OR PRESS 1 2 3";
+    say_small(d, vec2(center(hint, 1.0), 262.0), hint, CREAM, "prep");
+    let go = "ENTER TO LAUNCH THE BOAT";
+    let ready = world.prep.loadout().is_some();
+    let color = if ready { YELLOW } else { GREY };
+    say(d, vec2(center(go, 2.0), 290.0), go, color, "launch_prompt");
+}

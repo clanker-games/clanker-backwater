@@ -183,10 +183,10 @@ fn a_hit_leaves_a_moment_of_safety_and_the_last_one_kills() {
 }
 
 #[test]
-fn after_a_death_enter_starts_the_clearing_again_with_the_reputation_kept() {
+fn after_a_death_in_a_scenario_enter_starts_it_again_with_the_bank_kept() {
     let mut world = world("empty");
     let tuning = world.tuning.hunter.clone();
-    world.rep = 120;
+    world.bank.rep = 120;
     let mut events = Vec::new();
     for _ in 0..tuning.health {
         world.hunter.safe = 0;
@@ -204,7 +204,8 @@ fn after_a_death_enter_starts_the_clearing_again_with_the_reputation_kept() {
     assert_eq!(events, [Event::Restarted]);
     assert!(!world.hunter.dead);
     assert_eq!(world.hunter.health, tuning.health);
-    assert_eq!(world.rep, 120);
+    assert_eq!(world.bank.rep, 120);
+    assert_eq!(world.scenario, "empty");
 }
 
 #[test]

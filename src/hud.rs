@@ -1,24 +1,40 @@
 //! The screen over the clearing: health, stamina, the weapon in hand and its
-//! shells, the reputation and the kills, and the word after a death. Drawn with
-//! the camera at zero, in the canvas's own pixels, at text scale 2 so it reads
-//! at 640×360 as plain text does at 320×180.
+//! shells or its bolt, the bank and the haul, what `b` would do, the way back to
+//! the boat, and the word after a death; and the screen back at the launch.
+//! Drawn with the camera at zero, in the canvas's own pixels, at text scale 2 so
+//! it reads at 640×360 as plain text does at 320×180.
 
 use engine::prelude::*;
 
 use crate::World;
+use crate::animals::Species;
+use crate::hunt::{self, Reach};
 use crate::weapons::Weapon;
 
-const INK: Color = Color::hex(0x1a1c2c);
-const CREAM: Color = Color::hex(0xf2efe0);
-const RED: Color = Color::hex(0xd4594a);
-const YELLOW: Color = Color::hex(0xe8b83f);
-const GREY: Color = Color::hex(0x6b6e78);
+pub const INK: Color = Color::hex(0x1a1c2c);
+pub const CREAM: Color = Color::hex(0xf2efe0);
+pub const RED: Color = Color::hex(0xd4594a);
+pub const YELLOW: Color = Color::hex(0xe8b83f);
+pub const GREY: Color = Color::hex(0x6b6e78);
 
 /// Text with a shadow under it, so it reads over grass and water alike.
-fn say(d: &mut DrawList, at: Vec2, text: &str, color: Color, tag: &'static str) {
+pub fn say(d: &mut DrawList, at: Vec2, text: &str, color: Color, tag: &'static str) {
     d.text_scaled(at + vec2(2.0, 2.0), text.to_string(), 2, INK)
         .tag(tag, 0);
     d.text_scaled(at, text.to_string(), 2, color).tag(tag, 0);
+}
+
+/// The same at text scale 1, for the lesser lines.
+pub fn say_small(d: &mut DrawList, at: Vec2, text: &str, color: Color, tag: &'static str) {
+    d.text(at + vec2(1.0, 1.0), text.to_string(), INK)
+        .tag(tag, 0);
+    d.text(at, text.to_string(), color).tag(tag, 0);
+}
+
+/// The x that centers `chars` characters of `width` pixels each on the canvas.
+fn centered(chars: usize, width: f32) -> f32 {
+    let (w, _) = <World as Game>::CANVAS_SIZE;
+    (w as f32 - chars as f32 * width) / 2.0
 }
 
 pub fn draw(world: &World, d: &mut DrawList) {
@@ -57,6 +73,17 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let (_, h) = <World as Game>::CANVAS_SIZE;
     let base = h as f32 - 30.0;
     say(d, vec2(12.0, base), arms.held.name(), CREAM, "weapon");
+    if arms.held == Weapon::Rifle && arms.bolt > 0 {
+        let x = 12.0 + arms.held.name().len() as f32 * 16.0 + 8.0;
+        say(d, vec2(x, base), "BOLT", YELLOW, "bolt");
+    }
+    let other = if arms.held == arms.loadout[0] {
+        (arms.loadout[1], 2)
+    } else {
+        (arms.loadout[0], 1)
+    };
+    let line = format!("{} {}", other.1, other.0.name());
+    say_small(d, vec2(12.0, base - 14.0), &line, GREY, "other_weapon");
     if arms.held == Weapon::Shotgun {
         let x = 12.0 + arms.held.name().len() as f32 * 16.0 + 8.0;
         for i in 0..tuning.weapons.shells {
@@ -72,18 +99,55 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
 
-    // The reputation and the kills, top right.
+    // The bank, top right, and the haul carried under it.
     let (w, _) = <World as Game>::CANVAS_SIZE;
-    let rep = format!("REP {}", world.rep);
-    let x = w as f32 - 12.0 - rep.len() as f32 * 16.0;
-    say(d, vec2(x, 12.0), &rep, YELLOW, "rep");
-    let mut y = 34.0;
-    for (species, count) in &world.kills {
-        let line = format!("{} {}", species.name().to_uppercase(), count);
-        let x = w as f32 - 12.0 - line.len() as f32 * 16.0;
-        say(d, vec2(x, y), &line, CREAM, "kills");
-        y += 20.0;
+    let right = |text: &str| w as f32 - 12.0 - text.len() as f32 * 16.0;
+    let rep = format!("REP {}", world.bank.rep);
+    say(d, vec2(right(&rep), 12.0), &rep, YELLOW, "rep");
+    let cash = format!("${}", world.bank.cash);
+    say(d, vec2(right(&cash), 32.0), &cash, CREAM, "cash");
+    if !world.haul.is_empty() {
+        let rep: u32 = world.haul.iter().map(|take| take.rep).sum();
+        let cash: u32 = world.haul.iter().map(|take| take.cash).sum();
+        let line = format!("HAUL +{rep} ${cash}");
+        say(d, vec2(right(&line), 58.0), &line, CREAM, "haul");
+        let mut y = 78.0;
+        for species in Species::ALL {
+            let count = world
+                .haul
+                .iter()
+                .filter(|take| take.species == species)
+                .count();
+            if count == 0 {
+                continue;
+            }
+            let line = format!("{} {}", species.name().to_uppercase(), count);
+            let x = w as f32 - 12.0 - line.len() as f32 * 8.0;
+            say_small(d, vec2(x, y), &line, CREAM, "haul");
+            y += 12.0;
+        }
     }
+
+    // What `b` would do, at the bottom.
+    let (_, h) = <World as Game>::CANVAS_SIZE;
+    let prompt = match hunt::in_reach(world) {
+        Reach::Body(index) => Some(format!(
+            "B  TAKE THE {}",
+            world.animals[index].species.name().to_uppercase()
+        )),
+        Reach::Launch => Some("B  HEAD HOME".to_string()),
+        Reach::Nothing => None,
+    };
+    if let Some(prompt) = prompt {
+        say(
+            d,
+            vec2(centered(prompt.len(), 16.0), h as f32 - 64.0),
+            &prompt,
+            YELLOW,
+            "prompt",
+        );
+    }
+    draw_way_home(world, d);
 
     if hunter.dead {
         let (w, h) = (w as f32, h as f32);
@@ -97,7 +161,21 @@ pub fn draw(world: &World, d: &mut DrawList) {
             RED,
             "dead",
         );
-        let second = "ENTER TO TRY AGAIN";
+        let second = if world.tuning.start == "prep" {
+            "ENTER TO GO BACK"
+        } else {
+            "ENTER TO TRY AGAIN"
+        };
+        if world.lost > 0 {
+            let lost = "THE HAUL IS LOST";
+            say(
+                d,
+                vec2((w - lost.len() as f32 * 16.0) / 2.0, h / 2.0 - 70.0),
+                lost,
+                CREAM,
+                "dead",
+            );
+        }
         say(
             d,
             vec2((w - second.len() as f32 * 16.0) / 2.0, h / 2.0 + 6.0),
@@ -108,12 +186,134 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
 }
 
-/// A crosshair at the pointer.
-pub fn draw_cursor(_world: &World, pointer: Option<(i32, i32)>, d: &mut DrawList) {
+/// While the boat is off the screen, an arrow at the screen's edge toward it.
+fn draw_way_home(world: &World, d: &mut DrawList) {
+    let (w, h) = <World as Game>::CANVAS_SIZE;
+    let (w, h) = (w as f32, h as f32);
+    let on = world.launch - world.camera;
+    let inset = 24.0;
+    if Rect::new(0.0, 0.0, w, h).contains(on) {
+        return;
+    }
+    let middle = vec2(w / 2.0, h / 2.0);
+    let dir = (on - middle).normalized();
+    // Where the line from the middle to the boat leaves the inset screen.
+    let sx = if dir.x.abs() > 0.001 {
+        (w / 2.0 - inset) / dir.x.abs()
+    } else {
+        f32::MAX
+    };
+    let sy = if dir.y.abs() > 0.001 {
+        (h / 2.0 - inset) / dir.y.abs()
+    } else {
+        f32::MAX
+    };
+    let at = middle + dir * sx.min(sy);
+    let side = dir.perpendicular();
+    let tip = at + dir * 8.0;
+    let points = [
+        tip,
+        at - dir * 4.0 + side * 6.0,
+        at - dir * 4.0 - side * 6.0,
+    ];
+    let shadow: Vec<Vec2> = points.iter().map(|p| *p + vec2(1.0, 1.0)).collect();
+    d.polygon(&shadow, INK).tag("way_home", 0);
+    d.polygon(&points, CREAM).tag("way_home", 0);
+    let text = "BOAT";
+    let text_at = at - dir * 18.0 - vec2(text.len() as f32 * 4.0, 4.0);
+    say_small(d, text_at, text, CREAM, "way_home");
+}
+
+/// Back at the launch: what the haul brought, and the bank.
+pub fn draw_home(world: &World, d: &mut DrawList) {
+    let (w, h) = <World as Game>::CANVAS_SIZE;
+    let (w, h) = (w as f32, h as f32);
+    d.rect(Rect::new(0.0, 0.0, w, h), INK.with_alpha(210))
+        .tag("home", 0);
+    let title = "BACK AT THE LAUNCH";
+    say(
+        d,
+        vec2(centered(title.len(), 16.0), 28.0),
+        title,
+        CREAM,
+        "home",
+    );
+    let mut y = 70.0;
+    if world.ledger.is_empty() {
+        let line = "NOTHING CARRIED HOME THIS TIME";
+        say_small(d, vec2(centered(line.len(), 8.0), y), line, GREY, "ledger");
+        y += 16.0;
+    }
+    let shown = 10;
+    for take in world.ledger.iter().take(shown) {
+        let line = format!(
+            "{:<6} {:<8} {:<6} +{:>4} REP  ${:>4}",
+            take.species.name().to_uppercase(),
+            take.weapon.name(),
+            if take.clean { "CLEAN" } else { "" },
+            take.rep,
+            take.cash
+        );
+        say_small(
+            d,
+            vec2(centered(line.len(), 8.0), y),
+            &line,
+            CREAM,
+            "ledger",
+        );
+        y += 14.0;
+    }
+    if world.ledger.len() > shown {
+        let line = format!("AND {} MORE", world.ledger.len() - shown);
+        say_small(
+            d,
+            vec2(centered(line.len(), 8.0), y),
+            &line,
+            CREAM,
+            "ledger",
+        );
+        y += 14.0;
+    }
+    let rep: u32 = world.ledger.iter().map(|take| take.rep).sum();
+    let cash: u32 = world.ledger.iter().map(|take| take.cash).sum();
+    let line = format!("THIS HUNT  +{rep} REP  +${cash}");
+    say(
+        d,
+        vec2(centered(line.len(), 16.0), y + 14.0),
+        &line,
+        YELLOW,
+        "home",
+    );
+    let bank = format!("REP {}   CASH ${}", world.bank.rep, world.bank.cash);
+    say(
+        d,
+        vec2(centered(bank.len(), 16.0), h - 90.0),
+        &bank,
+        CREAM,
+        "bank",
+    );
+    let go = "ENTER FOR THE NEXT HUNT";
+    let color = if hunt::screen_done(world) {
+        YELLOW
+    } else {
+        GREY
+    };
+    say(
+        d,
+        vec2(centered(go.len(), 16.0), h - 50.0),
+        go,
+        color,
+        "home",
+    );
+}
+
+/// A crosshair at the pointer, and the scope's ring while it is up.
+pub fn draw_cursor(world: &World, pointer: Option<(i32, i32)>, d: &mut DrawList) {
     let Some((x, y)) = pointer else {
         return;
     };
     let at = vec2(x as f32 + 0.5, y as f32 + 0.5);
+    crate::rifle::draw_scope(world, at, d);
     for (color, off) in [(INK, vec2(1.0, 1.0)), (CREAM, Vec2::ZERO)] {
         let at = at + off;
         d.line(at - vec2(7.0, 0.0), at - vec2(3.0, 0.0), color)
