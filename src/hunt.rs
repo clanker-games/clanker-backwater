@@ -17,6 +17,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::animals::{Species, State};
+use crate::daytime::Part;
 use crate::journal::Journal;
 use crate::noise::NoiseKind;
 use crate::weapons::Weapon;
@@ -88,6 +89,12 @@ pub struct Bank {
     /// never taken.
     #[serde(default)]
     pub journal: Journal,
+    /// The part of the day and the launch last picked at prep (M6), which
+    /// prep offers again.
+    #[serde(default)]
+    pub daytime: Part,
+    #[serde(default)]
+    pub launch: usize,
 }
 
 impl Bank {
@@ -103,6 +110,8 @@ impl Bank {
             warnings: 0,
             seizures: 0,
             journal: Journal::default(),
+            daytime: Part::default(),
+            launch: 0,
         }
     }
 
@@ -115,11 +124,67 @@ impl Bank {
     }
 }
 
-/// The launch: the landing at the end of the creek, from the map's spawn.
-pub fn launch_point(map: &Map) -> Option<Vec2> {
-    map.spawns_of("launch")
+/// A boat launch: the landing at the end of a creek that comes in from the
+/// map's edge (M6: three, picked at prep). `spawn` names its cell in the map;
+/// `angle` is the way the boat's bow points, out of the creek at the landing,
+/// and the way the hunter faces stepping off it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Launch {
+    pub spawn: &'static str,
+    pub name: &'static str,
+    pub angle: f32,
+}
+
+/// The clearing's launches, in the order prep lists them: the west creek of
+/// M3 by the open meadow, the north slough by the brush where deer bed, and
+/// the south bend by the mud and the pond.
+pub const LAUNCHES: [Launch; 3] = [
+    Launch {
+        spawn: "launch",
+        name: "WEST CREEK",
+        angle: 0.0,
+    },
+    Launch {
+        spawn: "launch_north",
+        name: "NORTH SLOUGH",
+        angle: std::f32::consts::FRAC_PI_2,
+    },
+    Launch {
+        spawn: "launch_south",
+        name: "SOUTH BEND",
+        angle: -std::f32::consts::FRAC_PI_2,
+    },
+];
+
+/// The landing of launch `index`, from the map's spawn.
+pub fn launch_point(map: &Map, index: usize) -> Option<Vec2> {
+    let launch = LAUNCHES.get(index)?;
+    map.spawns_of(launch.spawn)
         .next()
         .map(|cell| map.cell_rect(cell).center())
+}
+
+/// A point given about the landing, the boat pointing east, turned to the
+/// launch in hand.
+fn about_launch(world: &World, offset: Vec2) -> Vec2 {
+    let angle = LAUNCHES.get(world.launch_index).map_or(0.0, |l| l.angle);
+    world.launch + turn(offset, angle)
+}
+
+/// `v` turned `angle` radians clockwise on the screen.
+pub fn turn(v: Vec2, angle: f32) -> Vec2 {
+    let u = Vec2::from_angle(angle);
+    vec2(v.x * u.x - v.y * u.y, v.x * u.y + v.y * u.x)
+}
+
+/// The middle of the boat, in the creek beside the landing.
+pub fn boat_at(world: &World) -> Vec2 {
+    about_launch(world, vec2(-yd(6.0), yd(2.0)))
+}
+
+/// Where the Warden stands: on the landing, beside the post.
+pub fn warden_at(world: &World) -> Vec2 {
+    about_launch(world, vec2(10.0, -14.0))
 }
 
 /// What `b` would do where the hunter stands.
@@ -309,43 +374,50 @@ pub fn screen_done(world: &World) -> bool {
 
 /// The boat at the launch: a jon boat tied up in the creek, and the landing's post.
 pub fn draw_launch(world: &World, d: &mut DrawList) {
-    let at = world.launch + vec2(-yd(6.0), yd(2.0));
+    let angle = LAUNCHES.get(world.launch_index).map_or(0.0, |l| l.angle);
+    let at = boat_at(world);
+    let p = |v: Vec2| at + turn(v, angle);
     let hull = [
-        at + vec2(-18.0, -6.0),
-        at + vec2(14.0, -6.0),
-        at + vec2(20.0, -2.0),
-        at + vec2(20.0, 2.0),
-        at + vec2(14.0, 6.0),
-        at + vec2(-18.0, 6.0),
+        p(vec2(-18.0, -6.0)),
+        p(vec2(14.0, -6.0)),
+        p(vec2(20.0, -2.0)),
+        p(vec2(20.0, 2.0)),
+        p(vec2(14.0, 6.0)),
+        p(vec2(-18.0, 6.0)),
     ];
     let shadow: Vec<Vec2> = hull.iter().map(|p| *p + vec2(2.0, 2.0)).collect();
     d.polygon(&shadow, Color::BLACK.with_alpha(90))
         .tag("boat", 0);
     d.polygon(&hull, Color::hex(0x6b6e78)).tag("boat", 0);
     let inside = [
-        at + vec2(-16.0, -4.0),
-        at + vec2(13.0, -4.0),
-        at + vec2(17.0, -1.0),
-        at + vec2(17.0, 1.0),
-        at + vec2(13.0, 4.0),
-        at + vec2(-16.0, 4.0),
+        p(vec2(-16.0, -4.0)),
+        p(vec2(13.0, -4.0)),
+        p(vec2(17.0, -1.0)),
+        p(vec2(17.0, 1.0)),
+        p(vec2(13.0, 4.0)),
+        p(vec2(-16.0, 4.0)),
     ];
     d.polygon(&inside, Color::hex(0x45475a)).tag("boat", 0);
+    // The seats across it.
     for x in [-8.0, 4.0] {
-        d.rect(
-            Rect::new(at.x + x, at.y - 4.0, 3.0, 8.0),
-            Color::hex(0x6b4a33),
-        )
-        .tag("boat", 0);
+        let seat = [
+            p(vec2(x, -4.0)),
+            p(vec2(x + 3.0, -4.0)),
+            p(vec2(x + 3.0, 4.0)),
+            p(vec2(x, 4.0)),
+        ];
+        d.polygon(&seat, Color::hex(0x6b4a33)).tag("boat", 0);
     }
     // The motor at the stern, and the rope to the landing's post.
-    d.rect(
-        Rect::new(at.x - 22.0, at.y - 3.0, 5.0, 6.0),
-        Color::hex(0x1a1c2c),
-    )
-    .tag("boat", 0);
-    let post = world.launch + vec2(-6.0, -6.0);
-    d.line(at + vec2(18.0, 0.0), post, Color::hex(0xc8b88a))
+    let motor = [
+        p(vec2(-22.0, -3.0)),
+        p(vec2(-17.0, -3.0)),
+        p(vec2(-17.0, 3.0)),
+        p(vec2(-22.0, 3.0)),
+    ];
+    d.polygon(&motor, Color::hex(0x1a1c2c)).tag("boat", 0);
+    let post = about_launch(world, vec2(-6.0, -6.0));
+    d.line(p(vec2(18.0, 0.0)), post, Color::hex(0xc8b88a))
         .tag("boat", 0);
     d.circle(post, 2.5, Color::hex(0x6b4a33)).tag("boat", 0);
 }

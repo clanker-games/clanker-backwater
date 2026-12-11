@@ -122,6 +122,15 @@ pub struct SpeciesTuning {
     /// Seconds a bite holds the hunter in the death roll before its second
     /// bite: the gator's.
     pub hold: f32,
+    /// Ways of acting a variant switches on (`daytime.rs`, M6): lying up in
+    /// cover and not wandering; the gator out on the bank in the sun; running
+    /// at what would only put it on alert. Off in every row as it stands.
+    #[serde(default)]
+    pub bedded: bool,
+    #[serde(default)]
+    pub basking: bool,
+    #[serde(default)]
+    pub skittish: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -616,6 +625,8 @@ pub const BLOOD: Emitter = Emitter {
 /// and the animals that left.
 pub fn step(world: &mut World, events: &mut Vec<Event>) {
     let area = world.map_rect();
+    // The rows as the time of day has them (M6).
+    let rows = crate::daytime::rows(&world.tuning, crate::daytime::part(world));
     let World {
         animals,
         hunter,
@@ -646,7 +657,7 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         tick: *tick,
     };
     for animal in animals.iter_mut() {
-        let row = tuning.species.of(animal.species);
+        let row = rows.of(animal.species);
         if animal.state == State::Dead {
             animal.timer += 1;
             continue;
@@ -711,11 +722,8 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
     let hunter_pos = world.hunter.pos();
     let hurts = world.hunter.hurts;
     let tick = world.tick;
-    let row = world
-        .tuning
-        .species
-        .of(world.animals[index].species)
-        .clone();
+    let row = world.row(world.animals[index].species);
+    let daytime_rep = crate::daytime::rep(world);
     let clean_bonus = world.tuning.weapons.clean_bonus;
     let species = world.animals[index].species;
     let tagged = crate::tags::tagged(&world.bank, &world.tuning.species, species);
@@ -754,6 +762,9 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
         if clean {
             rep *= clean_bonus;
         }
+        // The part of the day: a kill at night earns more (design,
+        // "Progression").
+        rep *= daytime_rep;
         let rep = rep.round() as u32;
         let id = animal.id;
         animal.kill = Some(Kill {
@@ -903,7 +914,7 @@ pub fn draw_rings(world: &World, d: &mut DrawList) {
         if !animal.alive() {
             continue;
         }
-        let row = world.tuning.species.of(animal.species);
+        let row = &world.row(animal.species);
         let scale = if animal.state == State::Graze && animal.head_down {
             row.head_down_rings
         } else {
@@ -939,7 +950,7 @@ pub fn draw_rings(world: &World, d: &mut DrawList) {
 /// What must never be true of the animals.
 pub fn check(world: &World) -> Result<(), String> {
     for animal in &world.animals {
-        let row = world.tuning.species.of(animal.species);
+        let row = &world.row(animal.species);
         let name = animal.species.name();
         if !animal.pos.x.is_finite() || !animal.pos.y.is_finite() {
             return Err(format!("{name} {} is at no place", animal.id));

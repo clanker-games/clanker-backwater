@@ -8,7 +8,10 @@
 //! that shows it, mudding up, the deer led by its nose, and the swamp rabbit. M5
 //! gives cash its use and the swamp its law: tags bought at prep, the Warden at
 //! the launch who takes a poacher's haul, and granddaddy's journal, filled in by
-//! what the hunter sees the animals do.
+//! what the hunter sees the animals do. M6 brings the time of day: dawn,
+//! midday, dusk and night, picked at prep with the launch and moving on as the
+//! hunt goes, each with who is out and how they act, and night's dark under the
+//! engine's lights.
 //!
 //! `World` holds the systems, a module each, and `step` and `draw` call them in a
 //! fixed order. The design speaks yards and seconds and so does `tuning.toml`; the
@@ -20,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod animals;
 pub mod camera;
+pub mod daytime;
 pub mod deer;
 pub mod gator;
 pub mod hog;
@@ -39,6 +43,7 @@ pub mod wind;
 
 use animals::{Animal, Species, SpeciesTable};
 use camera::CameraTuning;
+use daytime::{DaytimeTuning, Part};
 use hunt::{Bank, HuntTuning, Phase, Take};
 use hunter::{Hunter, HunterTuning};
 use journal::{Jot, JournalTuning};
@@ -92,6 +97,7 @@ pub struct Tuning {
     pub hunt: HuntTuning,
     pub wind: WindTuning,
     pub scent: ScentTuning,
+    pub daytime: DaytimeTuning,
     pub warden: WardenTuning,
     pub journal: JournalTuning,
     pub camera: CameraTuning,
@@ -263,6 +269,17 @@ pub enum Event {
         page: u32,
     },
     JournalClosed,
+    /// In a hunt, the clock came round to a new part of the day.
+    TimeChanged {
+        part: Part,
+    },
+    /// At prep, the part of the day or the launch picked for the hunt.
+    PickedTime {
+        part: Part,
+    },
+    PickedLaunch {
+        launch: u32,
+    },
 }
 
 /// The whole state of the game.
@@ -296,8 +313,12 @@ pub struct World {
     pub lost: u32,
     pub mourned: bool,
     pub prep: Prep,
-    /// The boat launch.
+    /// The boat launch: where it is, and which of `hunt::LAUNCHES` it is.
     pub launch: Vec2,
+    pub launch_index: usize,
+    /// The part of the day the hunt began in, or prep's pick (M6); the clock
+    /// moves it on (`daytime::part`).
+    pub daytime: Part,
     /// The wind of the hunt, rolled as the world begins, so prep shows it.
     pub wind: Wind,
     /// Steps since the world began or began again.
@@ -337,10 +358,28 @@ impl World {
         self.animals.iter().find(|animal| animal.id == id)
     }
 
+    /// A species' row as the time of day has it now.
+    pub fn row(&self, species: Species) -> animals::SpeciesTuning {
+        daytime::row(&self.tuning, daytime::part(self), species)
+    }
+
     /// A world from a seed, the bank kept, at prep or in the scenario `start`.
     pub fn begin(seed: u64, tuning: Tuning, bank: Bank, start: &str) -> World {
         let map = Map::load::<Self>("clearing");
-        let launch = hunt::launch_point(&map).unwrap_or_else(|| {
+        // A hunt and prep take the part of the day and the launch the bank
+        // last had picked; the scenarios run at the tuning's part, from the
+        // first launch, as M1 to M5 did.
+        let (daytime, launch_index) = if start == "prep" || start == "hunt" {
+            (bank.daytime, bank.launch.min(hunt::LAUNCHES.len() - 1))
+        } else {
+            (tuning.daytime.start, 0)
+        };
+        let launch_index = if hunt::launch_point(&map, launch_index).is_some() {
+            launch_index
+        } else {
+            0
+        };
+        let launch = hunt::launch_point(&map, launch_index).unwrap_or_else(|| {
             let (cw, ch) = map.cell_size();
             vec2(
                 (map.width() * cw) as f32 / 2.0,
@@ -357,7 +396,7 @@ impl World {
             rng: Rng::new(seed),
             hunter: Hunter::new(launch, &tuning.hunter),
             arms: Arms::new(&tuning.weapons, bank.loadout),
-            prep: Prep::new(bank.loadout),
+            prep: Prep::new(bank.loadout, daytime, launch_index),
             tuning,
             ids: Ids::default(),
             phase,
@@ -375,6 +414,8 @@ impl World {
             lost: 0,
             mourned: false,
             launch,
+            launch_index,
+            daytime,
             wind,
             tick: 0,
             map,
@@ -476,7 +517,8 @@ impl Game for World {
     type Frame = DrawList;
 
     fn new(seed: u64, tuning: Tuning) -> Self {
-        let bank = Bank::new(&tuning.hunt);
+        let mut bank = Bank::new(&tuning.hunt);
+        bank.daytime = tuning.daytime.start;
         let start = tuning.start.clone();
         World::begin(seed, tuning, bank, &start)
     }
@@ -499,6 +541,8 @@ impl Game for World {
                     if let Some(loadout) = self.prep.loadout() {
                         self.bank.loadout = loadout;
                     }
+                    self.bank.daytime = self.prep.part;
+                    self.bank.launch = self.prep.launch;
                     let loadout = self.bank.loadout;
                     // The hunt has the wind prep showed.
                     let wind = self.wind.clone();
@@ -523,6 +567,7 @@ impl Game for World {
         }
 
         self.wind.step(self.tick, &self.tuning.wind, events);
+        daytime::step(self, events);
         if self.hunter.dead {
             hunt::died(self, events);
             self.hunter.dead_for += 1;
@@ -588,16 +633,30 @@ impl Game for World {
             return;
         }
         tags::draw_warden(self, d);
-        noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
+        // Out of full day the world is under the lights (M6), and the noise,
+        // the shots, the eyes and the marks are drawn over them, unlit, so the
+        // dark hides no warning.
+        let lit = daytime::lit(&daytime::light(self));
+        if !lit {
+            noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
+        }
         animals::draw_shadows(self, d);
         hunter::draw_shadow(&self.hunter, d);
         animals::draw(self, d);
         hunter::draw(&self.hunter, &self.arms, d);
-        weapons::draw(&self.arms, self.tick, d);
+        if !lit {
+            weapons::draw(&self.arms, self.tick, d);
+        }
         for burst in &self.bursts {
             burst.draw(d, self.tick);
         }
         wind::draw_drift(self, d);
+        daytime::draw_light(self, d);
+        if lit {
+            noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
+            weapons::draw(&self.arms, self.tick, d);
+            daytime::draw_eyes(self, d);
+        }
         animals::draw_marks(self, d);
         animals::draw_rings(self, d);
         draw_plume(self, d);
@@ -663,6 +722,7 @@ impl Game for World {
             return Err(format!("the hunter has {} steps of mud", self.hunter.mud));
         }
         hunt::check(self)?;
+        daytime::check(self)?;
         tags::check(self)?;
         journal::check(self)?;
         wind::check(self)?;

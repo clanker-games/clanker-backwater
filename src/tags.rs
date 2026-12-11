@@ -131,7 +131,7 @@ pub fn judge(
 
 /// Where the Warden stands: on the landing, beside the post.
 pub fn warden_at(world: &World) -> Vec2 {
-    world.launch + vec2(10.0, -14.0)
+    crate::hunt::warden_at(world)
 }
 
 /// The Warden: a man in khaki and a flat hat, at the landing, facing the

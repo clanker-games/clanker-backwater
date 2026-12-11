@@ -1,8 +1,9 @@
 //! Where the game starts (`start` in `tuning.toml`) and who comes into the
 //! clearing while it runs.
 //!
-//! - `hunt`: a hunt, from the launch: the clearing's animals as `clearing` has
-//!   them, the hunter stepping off the boat. What prep launches.
+//! - `hunt`: a hunt, from the launch prep picked: the animals the part of the
+//!   day has out (`daytime.rs`, M6), at the clearing's spawns, a bedded deer
+//!   in the brush, the hunter stepping off the boat. What prep launches.
 //! - `clearing`: the hunter at the map's start, the deer, the hog and the gator
 //!   at their spawns, and a new deer or hog walking in through the woods, far
 //!   from the hunter, whenever the clearing is short of one. The game. A gator
@@ -77,33 +78,40 @@ pub fn build(world: &mut World, name: &str) {
             if name == "hunt" {
                 let launch = world.launch;
                 world.hunter.place(launch);
-                world.hunter.aim = 0.0;
+                let angle = crate::hunt::LAUNCHES
+                    .get(world.launch_index)
+                    .map_or(0.0, |launch| launch.angle);
+                world.hunter.aim = angle;
             }
-            let deer: Vec<Cell> = world.map.spawns_of("deer").collect();
-            for cell in deer.into_iter().take(world.tuning.clearing.deer as usize) {
-                let at = world.map.cell_rect(cell).center();
-                add(world, Species::Deer, at);
-            }
-            let hogs: Vec<Cell> = world.map.spawns_of("hog").collect();
-            for cell in hogs.into_iter().take(world.tuning.clearing.hogs as usize) {
-                let at = world.map.cell_rect(cell).center();
-                add(world, Species::Hog, at);
-            }
-            let gators: Vec<Cell> = world.map.spawns_of("gator").collect();
-            for cell in gators
-                .into_iter()
-                .take(world.tuning.clearing.gators as usize)
-            {
-                let at = world.map.cell_rect(cell).center();
-                add(world, Species::Gator, at);
-            }
-            let rabbits: Vec<Cell> = world.map.spawns_of("rabbit").collect();
-            for cell in rabbits
-                .into_iter()
-                .take(world.tuning.clearing.rabbits as usize)
-            {
-                let at = world.map.cell_rect(cell).center();
-                add(world, Species::Rabbit, at);
+            // Who is out: the part of the day's counts in a hunt (M6), the
+            // clearing's own in the `clearing` scenario.
+            let out = crate::daytime::out(world);
+            for (species, spawn) in [
+                (Species::Deer, "deer"),
+                (Species::Hog, "hog"),
+                (Species::Gator, "gator"),
+                (Species::Rabbit, "rabbit"),
+            ] {
+                let want = out.of(species) as usize;
+                let row = world.row(species);
+                let spawns: Vec<Cell> = world.map.spawns_of(spawn).collect();
+                for i in 0..want {
+                    // A bedded animal lies up in the brush; past the map's
+                    // spawns the rest graze somewhere in the open. The gator
+                    // has its one place in the pond.
+                    let at = if row.bedded {
+                        haunt(world, species)
+                    } else if let Some(cell) = spawns.get(i) {
+                        Some(world.map.cell_rect(*cell).center())
+                    } else if species == Species::Gator {
+                        None
+                    } else {
+                        haunt(world, species)
+                    };
+                    if let Some(at) = at {
+                        add(world, species, at);
+                    }
+                }
             }
         }
         "rabbit" => {
@@ -159,7 +167,7 @@ pub fn add(world: &mut World, species: Species, at: Vec2) -> usize {
     let heading = world
         .rng
         .range_f32(-std::f32::consts::PI, std::f32::consts::PI);
-    let row = world.tuning.species.of(species);
+    let row = &world.row(species);
     let mut animal = Animal::new(id, species, at, heading, row);
     animal.head_in = steps(world.rng.range_f32(row.graze[0], row.graze[1]));
     world.animals.push(animal);
@@ -181,11 +189,12 @@ pub fn refill(world: &mut World, events: &mut Vec<Event>) {
             .filter(|animal| animal.species == species && animal.alive())
             .count() as u32
     };
-    let short = if count(Species::Hog) < world.tuning.clearing.hogs {
+    let out = crate::daytime::out(world);
+    let short = if count(Species::Hog) < out.hogs {
         Species::Hog
-    } else if count(Species::Deer) < world.tuning.clearing.deer {
+    } else if count(Species::Deer) < out.deer {
         Species::Deer
-    } else if count(Species::Rabbit) < world.tuning.clearing.rabbits {
+    } else if count(Species::Rabbit) < out.rabbits {
         Species::Rabbit
     } else {
         world.arrive_in = steps(world.tuning.clearing.arrive_every);
@@ -214,7 +223,7 @@ pub fn refill(world: &mut World, events: &mut Vec<Event>) {
         if at.distance(hunter) < yd(world.tuning.clearing.arrive_away) {
             continue;
         }
-        let Some(goal) = meadow(world) else {
+        let Some(goal) = haunt(world, short) else {
             return;
         };
         let index = add(world, short, at);
@@ -231,20 +240,31 @@ pub fn refill(world: &mut World, events: &mut Vec<Event>) {
     }
 }
 
-/// A grass cell's middle, picked at random, to walk in to.
-fn meadow(world: &mut World) -> Option<Vec2> {
-    let mut grass = Vec::new();
+/// Where an animal of a species goes to be, picked at random: a brush cell
+/// for one bedded by the time of day (M6), a grass cell for any other.
+fn haunt(world: &mut World, species: Species) -> Option<Vec2> {
+    if world.row(species).bedded
+        && let Some(at) = cell_of(world, "brush")
+    {
+        return Some(at);
+    }
+    cell_of(world, "grass")
+}
+
+/// The middle of a cell of a kind, picked at random.
+fn cell_of(world: &mut World, kind: &str) -> Option<Vec2> {
+    let mut cells = Vec::new();
     for row in 0..world.map.height() {
         for col in 0..world.map.width() {
             let cell = Cell::new(col, row);
-            if world.map.kind(cell) == Some("grass") {
-                grass.push(cell);
+            if world.map.kind(cell) == Some(kind) {
+                cells.push(cell);
             }
         }
     }
-    if grass.is_empty() {
+    if cells.is_empty() {
         return None;
     }
-    let cell = grass[world.rng.index(grass.len())];
+    let cell = cells[world.rng.index(cells.len())];
     Some(world.map.cell_rect(cell).center())
 }

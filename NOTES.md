@@ -34,12 +34,16 @@ v0.3, dated today, and commits nothing. -->
 - Your license covers deer and rabbits. A hog needs a $40 tag and a gator a $300 tag, and the gator's only once you have 500 reputation. Buy them once, at prep.
 - Kill something without its tag and the Warden will be waiting at the boat. The first time he lets you off with a warning and takes only what you poached; after that he takes your whole haul.
 - Your granddaddy's journal: a page for each animal, with a few of his notes in it already. Everything else you fill in by seeing it happen, and the distances get more exact the more often you see them.
+- Pick the time of day before you launch: dawn, midday, dusk or night, and the day goes on while you hunt. Deer feed at dawn and dusk; at midday they lie up in the brush and bolt at the least thing, and the gator suns itself on the bank. At night the hogs come out bold, the gator hunts from the water, and every kill is worth more.
+- Night is dark: your lamp lights a little round you and a beam the way you aim, the boat has a lantern, and eyes shine back at you out of the dark.
+- Three boat launches to pick from at prep: the west creek, the north slough and the south bend.
 
 ## Interface
 
 - Health, stamina, the weapon in hand and its shells, and your reputation on screen. Aim with the mouse; swap weapons with 1, 2 or the wheel; Enter starts again after a death.
 - A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die.
 - The prep screen tells you the hunt's wind before you launch, and a timer under your stamina shows how long your mud lasts.
+- Prep shows a small map of the clearing with its launches and the wind. Pick the time of day with the left and right arrows and the launch with up and down, or click them. The time of day shows at the top of the screen during a hunt.
 - Buy tags at prep with 4 and 5 or a click. Open the journal with Enter during a hunt or 0 anywhere; the swamp waits while you read. Turn pages with the arrows, the wheel or 1 to 4.
 
 ## Fixes

@@ -11,6 +11,10 @@
 //! flank showing, where a blow does `flank` times as much. It goes back into the
 //! water after.
 //!
+//! At midday (M6, `daytime.rs`) it basks: unaware, it hauls out onto the bank
+//! and lies there in plain sight. After dark its rings are wider: it hunts
+//! from the water.
+//!
 //! | Stimulus | The gator |
 //! |---|---|
 //! | Inside `attack` | Gapes, then lunges |
@@ -157,7 +161,7 @@ fn stalk(animal: &mut Animal, row: &SpeciesTuning, ctx: &Ctx) {
 /// after a shot, and otherwise drifting from place to place about its home.
 fn lurk(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
     let ground = Ground::at(ctx.map, animal.pos);
-    if !ground.wet() {
+    if !ground.wet() && !row.basking {
         animal.goal = Some(animal.home);
     }
     if animal.still > 0 {
@@ -181,6 +185,18 @@ fn lurk(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
         animal.head_in -= 1;
         return;
     }
+    if row.basking {
+        // In the sun at midday (M6): out of the water onto the nearest bank
+        // the way it looks, and there it lies.
+        if ground.wet() {
+            let angle = ctx
+                .rng
+                .range_f32(-std::f32::consts::PI, std::f32::consts::PI);
+            animal.goal = bank(animal.home, angle, row, ctx);
+        }
+        animal.head_in = steps(ctx.rng.range_f32(row.graze[0], row.graze[1]));
+        return;
+    }
     for _ in 0..4 {
         let angle = ctx
             .rng
@@ -193,6 +209,27 @@ fn lurk(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
         }
     }
     animal.head_in = steps(ctx.rng.range_f32(row.graze[0], row.graze[1]));
+}
+
+/// The first dry ground from `from` along `angle`, no farther than its
+/// `wander`, where it may lie: a yard onto the bank.
+fn bank(from: Vec2, angle: f32, row: &SpeciesTuning, ctx: &Ctx) -> Option<Vec2> {
+    let way = Vec2::from_angle(angle);
+    let mut yards = 1.0;
+    while yards <= row.wander {
+        let point = from + way * yd(yards);
+        if !ctx.area.contains(point) {
+            return None;
+        }
+        if !Ground::at(ctx.map, point).wet() {
+            let lie = from + way * yd(yards + 1.0);
+            return [lie, point]
+                .into_iter()
+                .find(|at| may_be(ctx, row, *at) && !Ground::at(ctx.map, *at).wet());
+        }
+        yards += 1.0;
+    }
+    None
 }
 
 /// Back to lying in wait.

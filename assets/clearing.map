@@ -6,7 +6,9 @@
 # over the pond; dry brush lies to the north-east and round the island of woods;
 # mud lies on the south-west bank. A creek comes in from the west edge to a
 # landing, the boat launch, where a hunt starts and ends (M3); it does not reach
-# the pond, so the gator cannot either. Spawns: the hunter's start for the
+# the pond, so the gator cannot either. Two more creeks (M6) come in, from the
+# north edge beside the trail and from the south edge west of the mud, each to
+# a landing of its own (launch_north, launch_south); prep picks one. Spawns: the hunter's start for the
 # scenarios, the launch, the deer, the hog, the gator and the rabbits (M4). Each kind's noise and speed are in `tuning.toml`'s `[terrain]`.
 
 kind grass
@@ -49,10 +51,12 @@ legend h = grass + hog
 legend G = water + gator
 legend L = boardwalk + launch
 legend r = grass + rabbit
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTT...TTT
-TTTTTTTTTTTT......TTTTTTTTTTTT........:..TTTTTTTTTTTT***...T
+legend N = boardwalk + launch_north
+legend S = boardwalk + launch_south
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTT~~..TTTTTTTTTTTTTT...TTT
+TTTTTTTTTTTT......TTTTTTTTTTTT......=N:..TTTTTTTTTTTT***...T
 TTTTT....TT.............TTTTT.........:...TTTT.***T.****...T
 TTT.......................T...........:.....*.****.****....T
 TT............r.......................:......****.****.*..TT
@@ -81,9 +85,9 @@ TTTT........*******....................,,~~~~~~~~~~~~~~~,.TT
 TTT..............................%%%%%,,~~~~~~~~~~~~~~~~,,TT
 TTT.............................%%%%%%,,,~~~~~~~~~~~~~,,,TTT
 TTT...................r........%%%%%%,,,,,,~~~~~~,,,,,,,TTTT
-TTTT..........................%%%%%%%%%,,,,,,,,,,,,,,,,,TTTT
-TTTT..........................%%%%%%%%%%.,,,,,,,,,,.....TTTT
-TTTTT...............TTTT.............TTTT...............TTTT
-TTTTTTT.......TTTTTTTTTTT...........TTTTTTTTTTTT......TTTTTT
-TTTTTTTT....TTTTTTTTTTTTTT...TTTT..TTTTTTTTTTTTTT....TTTTTTT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTT.......................S=.%%%%%%%%%,,,,,,,,,,,,,,,,,TTTT
+TTTT.......................~~.%%%%%%%%%%.,,,,,,,,,,.....TTTT
+TTTTT...............TTTT...~~........TTTT...............TTTT
+TTTTTTT.......TTTTTTTTTTT..~~.......TTTTTTTTTTTT......TTTTTT
+TTTTTTTT....TTTTTTTTTTTTTT.~~TTTT..TTTTTTTTTTTTTT....TTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

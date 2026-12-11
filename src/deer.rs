@@ -15,6 +15,10 @@
 //! | A loud noise, a shot | Flees the clearing for good |
 //! | A full nose of scent | Flees from up the wind |
 //! | Inside `aware`, half a nose of scent, or a faint noise | Alert, facing it, until it calms |
+//!
+//! At midday (M6, `daytime.rs`) the deer is bedded and hair-triggered: it lies
+//! up in the brush and does not wander, and what would put it on alert puts it
+//! to flight.
 
 use engine::prelude::*;
 
@@ -58,6 +62,21 @@ pub fn think(
         animal.nose = ctx.scent.alert;
         animal.because(Why::Scent, s);
         animals::flee_from(animal, s.scent_from, false, events);
+    } else if row.skittish && (s.aware || s.scent >= ctx.scent.alert || s.noise >= noise.faint) {
+        // Hair-triggered (a variant, M6): what would put it on alert puts it
+        // to flight from that.
+        let (why, from) = if s.aware {
+            (Why::Sight, s.hunter_pos)
+        } else if s.scent >= ctx.scent.alert {
+            (Why::Scent, s.scent_from)
+        } else {
+            (Why::Noise, s.noise_pos)
+        };
+        if why != Why::Noise || s.noise_by_hunter {
+            animal.meet(ctx.hunter);
+        }
+        animal.because(why, s);
+        animals::flee_from(animal, from, false, events);
     } else if s.aware {
         // It has seen the hunter: it stands and stares while the hunter is there.
         animal.meet(ctx.hunter);
@@ -145,7 +164,9 @@ pub fn graze(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
         row.look
     };
     animal.head_in = steps(ctx.rng.range_f32(span[0], span[1]));
-    if animal.head_down && animal.goal.is_none() && ctx.rng.chance(0.5) {
+    // Bedded (a variant, M6): it lies where it is, its head going up and
+    // down, and wanders nowhere.
+    if animal.head_down && animal.goal.is_none() && !row.bedded && ctx.rng.chance(0.5) {
         let angle = ctx
             .rng
             .range_f32(-std::f32::consts::PI, std::f32::consts::PI);

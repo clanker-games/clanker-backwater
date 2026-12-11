@@ -76,6 +76,16 @@ pub fn draw(world: &World, d: &mut DrawList) {
         say_small(d, vec2(12.0, 46.0), &line, Color::hex(0xa08257), "mud");
     }
 
+    // The part of the day, top center (M6).
+    let now = crate::daytime::part(world).name();
+    say_small(
+        d,
+        vec2(centered(now.len(), 8.0), 12.0),
+        now,
+        CREAM,
+        "daytime",
+    );
+
     // The weapon and its shells, bottom left.
     let arms = &world.arms;
     let (_, h) = <World as Game>::CANVAS_SIZE;
