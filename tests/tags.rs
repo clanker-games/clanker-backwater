@@ -414,6 +414,7 @@ fn judge_splits_a_haul_as_the_warden_would() {
         weapon: Weapon::Rifle,
         clean: true,
         poached: false,
+        trophy: None,
     };
     let poached = Take {
         species: Species::Hog,

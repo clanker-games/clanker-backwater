@@ -198,6 +198,9 @@ pub struct Variant {
     pub basking: bool,
     /// Runs at what would only put it on alert.
     pub skittish: bool,
+    /// Runs at its first alert, off the map if it noticed the hunter (M8's
+    /// notables).
+    pub wary: bool,
 }
 
 impl Default for Variant {
@@ -219,6 +222,7 @@ impl Default for Variant {
             bedded: false,
             basking: false,
             skittish: false,
+            wary: false,
         }
     }
 }
@@ -244,6 +248,7 @@ impl Variant {
         row.bedded |= self.bedded;
         row.basking |= self.basking;
         row.skittish |= self.skittish;
+        row.wary |= self.wary;
     }
 }
 
@@ -410,7 +415,7 @@ pub fn draw_eyes(world: &World, d: &mut DrawList) {
     }
     let pos = world.hunter.pos();
     for animal in &world.animals {
-        if animal.state == State::Dead {
+        if animal.state == State::Dead || animal.under > 0 {
             continue;
         }
         let to = pos - animal.pos;

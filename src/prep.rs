@@ -17,6 +17,10 @@
 //! M7 adds the region (`regions.rs`), clicked on its button once the
 //! reputation has opened it, which puts its map on the chart; and the revolver
 //! and the spear among the cards once the reputation has earned them.
+//!
+//! M8 puts three buttons under the tags: the journal (`0`), the region's
+//! trail camera (`a`), bought there once, and the bar's wall (`b`)
+//! (`trophies.rs`).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -308,8 +312,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
 
     draw_tags(world, d);
 
-    let hint = "DIGITS WEAPONS AND TAGS   ARROWS TIME AND LAUNCH   0 JOURNAL";
-    say_small(d, vec2(center(hint, 1.0), 308.0), hint, CREAM, "prep");
+    crate::trophies::draw_buttons(world, d);
     let go = "ENTER TO LAUNCH THE BOAT";
     let ready = world.prep.loadout().is_some();
     let color = if ready { YELLOW } else { GREY };

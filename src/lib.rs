@@ -13,7 +13,9 @@
 //! hunt goes, each with who is out and how they act, and night's dark under the
 //! engine's lights. M7 is the deep swamp: Cypress Bayou and Blackwater,
 //! opened by reputation, enraged animals, the cottonmouth and the turtle, the
-//! revolver and the spear, and the trap, the bait and the call.
+//! revolver and the spear, and the trap, the bait and the call. M8 is the
+//! trophies: the notables, the named three, the trail cameras and the bar's
+//! wall.
 //!
 //! `World` holds the systems, a module each, and `step` and `draw` call them in a
 //! fixed order. The design speaks yards and seconds and so does `tuning.toml`; the
@@ -44,6 +46,7 @@ pub mod spear;
 pub mod tags;
 pub mod terrain;
 pub mod tools;
+pub mod trophies;
 pub mod weapons;
 pub mod wind;
 
@@ -118,6 +121,8 @@ pub struct Tuning {
     pub regions: regions::RegionsTuning,
     /// An enraged animal's row, against its species' (M7).
     pub enraged: daytime::Variant,
+    /// The notables, the named three, the cameras and the wall (M8).
+    pub trophies: trophies::TrophiesTuning,
     pub species: SpeciesTable,
 }
 
@@ -339,6 +344,21 @@ pub enum Event {
     PickedRegion {
         region: Region,
     },
+    /// At prep, a region's trail camera bought (M8), its photos opened, the
+    /// bar's wall opened, and either closed.
+    CameraBought {
+        region: Region,
+        cost: u32,
+    },
+    PhotosOpened {
+        region: Region,
+    },
+    WallOpened,
+    LookClosed,
+    /// A trophy banked at the launch: its photo goes up on the wall.
+    Mounted {
+        trophy: trophies::Trophy,
+    },
 }
 
 /// The whole state of the game.
@@ -401,6 +421,12 @@ pub struct World {
     pub prev_input: Input,
     /// Cosmetic bursts: dust, blood.
     pub bursts: Vec<Burst>,
+    /// What became of the trophy animals this hunt, for the day's end, and
+    /// the camera or the wall open at prep (M8).
+    #[serde(default)]
+    pub outcomes: Vec<trophies::Outcome>,
+    #[serde(default)]
+    pub looking: Option<trophies::Look>,
 }
 
 impl World {
@@ -432,6 +458,9 @@ impl World {
         let mut row = self.row(animal.species);
         if animal.enraged {
             self.tuning.enraged.apply(&mut row);
+        }
+        if let Some(trophy) = animal.trophy {
+            trophies::apply(&self.tuning.trophies, trophy, &mut row);
         }
         row
     }
@@ -506,9 +535,14 @@ impl World {
             arrive_in: 0,
             prev_input: Input::default(),
             bursts: Vec::new(),
+            outcomes: Vec::new(),
+            looking: None,
         };
         if phase == Phase::Hunt {
             scenarios::build(&mut world, start);
+            if start == "hunt" {
+                trophies::put_out(&mut world, seed);
+            }
         }
         world.view = camera::target(&world, world.hunter.pos());
         world.camera = vec2(world.view.x.round(), world.view.y.round());
@@ -631,8 +665,9 @@ impl Game for World {
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev_input);
-        // The open journal holds the world still: no step passes.
-        if journal::step(self, &pressed, events) {
+        // The open journal, and at prep the open camera or wall (M8), hold
+        // the world still: no step passes.
+        if trophies::step(self, &pressed, events) || journal::step(self, &pressed, events) {
             self.prev_input = *input;
             return;
         }
@@ -743,6 +778,7 @@ impl Game for World {
         if self.phase == Phase::Prep {
             d.camera(Vec2::ZERO);
             prep::draw(self, d);
+            trophies::draw(self, d);
             journal::draw(self, d);
             return;
         }
@@ -757,6 +793,7 @@ impl Game for World {
         animals::draw_shadows(self, d);
         hunter::draw_shadow(&self.hunter, d);
         animals::draw(self, d);
+        trophies::draw_bubbles(self, d);
         tools::draw(self, d);
         spear::draw(self, d);
         hunter::draw(&self.hunter, &self.arms, d);
@@ -774,6 +811,7 @@ impl Game for World {
             daytime::draw_eyes(self, d);
         }
         animals::draw_marks(self, d);
+        trophies::draw_names(self, d);
         animals::draw_rings(self, d);
         draw_plume(self, d);
         d.camera(Vec2::ZERO);
@@ -845,6 +883,7 @@ impl Game for World {
         tags::check(self)?;
         journal::check(self)?;
         wind::check(self)?;
+        trophies::check(self)?;
         animals::check(self)
     }
 
@@ -879,7 +918,10 @@ impl Game for World {
     fn saves(event: &Event) -> bool {
         matches!(
             event,
-            Event::Returned { .. } | Event::Died | Event::TagBought { .. }
+            Event::Returned { .. }
+                | Event::Died
+                | Event::TagBought { .. }
+                | Event::CameraBought { .. }
         )
     }
 

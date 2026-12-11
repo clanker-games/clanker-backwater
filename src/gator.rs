@@ -11,6 +11,11 @@
 //! flank showing, where a blow does `flank` times as much. It goes back into the
 //! water after.
 //!
+//! Old Deacon (M8, `trophies.rs`) on alert in the deep water goes under for
+//! his `dive` and comes up somewhere else, between his rings from the hunter,
+//! only bubbles showing where he swims; and his death roll drags the hunter
+//! toward the deep water, to its edge.
+//!
 //! At midday (M6, `daytime.rs`) it basks: unaware, it hauls out onto the bank
 //! and lies there in plain sight. After dark its rings are wider: it hunts
 //! from the water.
@@ -56,6 +61,10 @@ pub fn think(
     events: &mut Vec<Event>,
 ) {
     animal.timer += 1;
+    animal.dive_in = animal.dive_in.saturating_sub(1);
+    if animal.under > 0 {
+        return surface(animal, s, row, events);
+    }
     match animal.state {
         State::SquareUp => gape(animal, s, row, ctx, events),
         State::Charge => lunge(animal, row, ctx, events),
@@ -72,6 +81,15 @@ pub fn think(
             }
         }
         _ => ambush(animal, s, row, ctx, events),
+    }
+    // Old Deacon, watching the hunter from the deep water, goes under (M8).
+    if row.dive > 0.0
+        && animal.dive_in == 0
+        && s.hunter
+        && matches!(animal.state, State::Alert | State::Investigate)
+        && Ground::at(ctx.map, animal.pos) == Ground::Water
+    {
+        go_under(animal, s, row, ctx);
     }
     animal.head_down = Ground::at(ctx.map, animal.pos) == Ground::Water
         && matches!(
@@ -310,6 +328,7 @@ fn lunge(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &mut V
             } else {
                 ctx.hunter.held_by = Some(animal.id);
                 ctx.hunter.knock_left = 0;
+                animal.grip = ctx.hunter.pos() - animal.pos;
                 animal.begin(State::DeathRoll, events);
                 events.push(Event::Seized { animal: animal.id });
             }
@@ -331,6 +350,9 @@ fn death_roll(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &
         recover(animal, row, events);
         return;
     }
+    if row.drag > 0.0 {
+        drag(animal, row, ctx);
+    }
     if animal.timer < steps(row.hold) {
         return;
     }
@@ -344,6 +366,105 @@ fn death_roll(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &
     ctx.hunter.safe = 0;
     ctx.hunter.take_hit(away, ctx.hunter_tuning, events);
     recover(animal, row, events);
+}
+
+/// Under the water for its `dive` (M8): a place to come up, in the water
+/// between its `attack` and `react` rings from the hunter and away from where
+/// it is; if there is none it waits a second and looks again.
+fn go_under(animal: &mut Animal, s: &Sensed, row: &SpeciesTuning, ctx: &mut Ctx) {
+    let (near, far) = (row.attack + 2.0, row.react.max(row.attack + 3.0));
+    for _ in 0..16 {
+        let angle = ctx
+            .rng
+            .range_f32(-std::f32::consts::PI, std::f32::consts::PI);
+        let yards = ctx.rng.range_f32(near, far);
+        let at = s.hunter_pos + Vec2::from_angle(angle) * yd(yards);
+        if may_be(ctx, row, at)
+            && Ground::at(ctx.map, at).wet()
+            && at.distance(animal.pos) > yd(4.0)
+        {
+            animal.under = steps(row.dive);
+            animal.rise = Some(at);
+            animal.head_down = true;
+            return;
+        }
+    }
+    animal.dive_in = steps(1.0);
+}
+
+/// Under the water: the dive runs out, and it comes up where it chose, on
+/// alert and facing the hunter, with a splash.
+fn surface(animal: &mut Animal, s: &Sensed, row: &SpeciesTuning, events: &mut Vec<Event>) {
+    animal.under -= 1;
+    animal.head_down = true;
+    if animal.under > 0 {
+        return;
+    }
+    if let Some(rise) = animal.rise.take() {
+        animal.pos = rise;
+    }
+    animal.dive_in = steps(row.dive_every);
+    animal.still = 0;
+    if s.hunter {
+        animal.target = s.hunter_pos;
+        animal.heading = (s.hunter_pos - animal.pos).angle();
+    }
+    animal.begin(State::Alert, events);
+    animal.timer = 0;
+    events.push(Event::Splashed {
+        x: animal.pos.x,
+        y: animal.pos.y,
+    });
+}
+
+/// Old Deacon's roll drags the hunter toward the nearest deep water at his
+/// `drag` (M8), the hunter held where the bite took them, as far as the
+/// water's edge: the hunter is never put in the deep water or the woods.
+fn drag(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
+    let Some(deep) = deep_near(ctx, animal.pos) else {
+        return;
+    };
+    let to = deep - animal.pos;
+    if to.length() < yd(1.0) {
+        return;
+    }
+    let next = animal.pos + to.normalized() * yd(row.drag) * DT;
+    let held = next + animal.grip;
+    let ground = Ground::at(ctx.map, held);
+    if may_be(ctx, row, next)
+        && ctx.area.contains(held)
+        && ground != Ground::Water
+        && ground != Ground::Woods
+    {
+        animal.pos = next;
+        ctx.hunter.place(held);
+    }
+}
+
+/// The middle of the nearest cell of deep water, ten cells about at most.
+fn deep_near(ctx: &Ctx, at: Vec2) -> Option<Vec2> {
+    let (cw, ch) = ctx.map.cell_size();
+    let (mx, my) = ctx.map.at();
+    let col = ((at.x - mx as f32) / cw as f32).floor() as i32;
+    let row = ((at.y - my as f32) / ch as f32).floor() as i32;
+    let mut best: Option<(Vec2, f32)> = None;
+    for r in row - 10..=row + 10 {
+        for c in col - 10..=col + 10 {
+            if r < 0 || c < 0 || r >= ctx.map.height() as i32 || c >= ctx.map.width() as i32 {
+                continue;
+            }
+            let cell = Cell::new(c as u32, r as u32);
+            if ctx.map.kind(cell) != Some("water") {
+                continue;
+            }
+            let middle = ctx.map.cell_rect(cell).center();
+            let far = middle.distance(at);
+            if best.is_none_or(|(_, b)| far < b) {
+                best = Some((middle, far));
+            }
+        }
+    }
+    best.map(|(at, _)| at)
 }
 
 /// Open after its lunge: still, its flank showing.

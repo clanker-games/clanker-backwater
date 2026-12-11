@@ -540,7 +540,13 @@ pub fn step(world: &mut World, pressed: &Input, events: &mut Vec<Event>) -> bool
         return true;
     }
     let by_start = pressed.start && world.phase == Phase::Hunt && !world.hunter.dead;
-    if pressed.digit_0 || by_start {
+    // At prep, its button too (M8).
+    let by_click = world.phase == Phase::Prep
+        && pressed.mouse_left
+        && pressed.pointer.is_some_and(|(x, y)| {
+            crate::trophies::journal_button().contains(vec2(x as f32, y as f32))
+        });
+    if pressed.digit_0 || by_start || by_click {
         world.reading = Some(world.page);
         events.push(Event::JournalOpened {
             page: world.page as u32,

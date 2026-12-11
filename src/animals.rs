@@ -23,6 +23,7 @@ use crate::hunter::{Hunter, HunterTuning};
 use crate::noise::{self, NoiseKind, NoiseTuning, Noises};
 use crate::scent::{self as smell, ScentTuning};
 use crate::terrain::{self, TerrainTuning};
+use crate::trophies::{Outcome, Trophy};
 use crate::weapons::Weapon;
 use crate::wind::{Wind, WindTuning};
 use crate::{Event, World, deer, gator, hog, steps, yd};
@@ -164,6 +165,22 @@ pub struct SpeciesTuning {
     pub basking: bool,
     #[serde(default)]
     pub skittish: bool,
+    /// A notable's (M8, `trophies.rs`): it runs at its first alert, off the
+    /// map for good if it had noticed the hunter.
+    #[serde(default)]
+    pub wary: bool,
+    /// The named three's twists (M8): Ol' Tusker's first charge pulls up
+    /// after `feint` yards; Old Deacon goes under for `dive` seconds, at most
+    /// once each `dive_every`, and drags the hunter in his roll toward the
+    /// deep water at `drag` yards a second. 0 is none of these.
+    #[serde(default)]
+    pub feint: f32,
+    #[serde(default)]
+    pub dive: f32,
+    #[serde(default)]
+    pub dive_every: f32,
+    #[serde(default)]
+    pub drag: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -315,6 +332,28 @@ pub struct Animal {
     /// `enraged` variant, scarred and muddy to look at.
     #[serde(default)]
     pub enraged: bool,
+    /// A notable or one of the named three (M8, `trophies.rs`), and one of
+    /// the Widow's brood.
+    #[serde(default)]
+    pub trophy: Option<Trophy>,
+    #[serde(default)]
+    pub brood: bool,
+    /// Ol' Tusker's feint (M8): made, and the charge in hand is it.
+    #[serde(default)]
+    pub feinted: bool,
+    #[serde(default)]
+    pub feinting: bool,
+    /// Old Deacon's dive (M8): steps left under the water, where he comes
+    /// up, and steps before he may go under again.
+    #[serde(default)]
+    pub under: u32,
+    #[serde(default)]
+    pub rise: Option<Vec2>,
+    #[serde(default)]
+    pub dive_in: u32,
+    /// Where the hunter is held, against the gator, in a roll that drags.
+    #[serde(default)]
+    pub grip: Vec2,
 }
 
 /// A kill: the reputation it earned, by the loudest weapon of its encounter,
@@ -362,6 +401,14 @@ impl Animal {
             notice: Notice::default(),
             struck: 1.0,
             enraged: false,
+            trophy: None,
+            brood: false,
+            feinted: false,
+            feinting: false,
+            under: 0,
+            rise: None,
+            dive_in: 0,
+            grip: Vec2::ZERO,
         }
     }
 
@@ -690,6 +737,7 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         bursts,
         tick,
         wind,
+        outcomes,
         ..
     } = world;
     let plume = smell::plume(hunter.pos(), wind, &tuning.wind, &tuning.scent);
@@ -713,11 +761,21 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
     for species in Species::ALL {
         tuning.enraged.apply(angry.of_mut(species));
     }
+    let mut own;
     for animal in animals.iter_mut() {
         let row = if animal.enraged {
             angry.of(animal.species)
         } else {
             rows.of(animal.species)
+        };
+        // A trophy animal's row is its own (M8).
+        let row = match animal.trophy {
+            Some(trophy) => {
+                own = row.clone();
+                crate::trophies::apply(&tuning.trophies, trophy, &mut own);
+                &own
+            }
+            None => row,
         };
         if animal.state == State::Dead {
             animal.timer += 1;
@@ -737,6 +795,17 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
                 gator::think(animal, &sensed, row, &mut ctx, events)
             }
         }
+        // A notable runs at its first alert, and off the map for good if it
+        // had noticed the hunter (M8).
+        if row.wary
+            && matches!(
+                animal.state,
+                State::Alert | State::Investigate | State::SquareUp
+            )
+        {
+            let (from, leaving) = (animal.target, animal.encounter);
+            flee_from(animal, from, leaving, events);
+        }
         run_noise(animal, row, &mut ctx);
     }
     let body_time = steps(tuning.species.body_time);
@@ -746,6 +815,9 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         }
         if !area.contains(animal.pos) {
             events.push(Event::Left { animal: animal.id });
+            if let Some(trophy) = animal.trophy {
+                outcomes.push(Outcome::Spooked(trophy));
+            }
             return false;
         }
         true
@@ -830,6 +902,9 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
         rep *= daytime_rep;
         let rep = rep.round() as u32;
         let id = animal.id;
+        let trophy = animal.trophy;
+        animal.under = 0;
+        animal.rise = None;
         animal.kill = Some(Kill {
             rep,
             weapon: loudest,
@@ -843,6 +918,9 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
             weapon: loudest,
             clean,
         });
+        if let Some(trophy) = trophy {
+            world.outcomes.push(Outcome::Felled(trophy));
+        }
         if !tagged {
             crate::tags::poached(world, id, species, events);
         }
@@ -915,13 +993,20 @@ fn frame(animal: &Animal) -> u32 {
     }
 }
 
+/// The sprite an animal is drawn with: its species', or a trophy's own (M8).
+fn sprite(animal: &Animal) -> &'static str {
+    animal
+        .trophy
+        .map_or(animal.species.name(), |trophy| trophy.sprite())
+}
+
 pub fn draw_shadows(world: &World, d: &mut DrawList) {
     for animal in &world.animals {
         // An ambusher under the water casts none.
-        if animal.species.ambusher() && animal.head_down {
+        if animal.species.ambusher() && animal.head_down || animal.under > 0 {
             continue;
         }
-        d.sprite(animal.species.name(), animal.pos + vec2(2.0, 3.0))
+        d.sprite(sprite(animal), animal.pos + vec2(2.0, 3.0))
             .frame(frame(animal))
             .rotate(animal.heading)
             .blend(Blend::Darker)
@@ -937,18 +1022,22 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
     for animal in &world.animals {
+        // Old Deacon gone under shows only his bubbles (M8).
+        if animal.under > 0 {
+            continue;
+        }
         let mut pos = animal.pos;
         // A hog squaring up rocks as it paws.
         if animal.state == State::SquareUp && (animal.timer / 4) % 2 == 1 {
             pos -= animal.facing();
         }
-        d.sprite(animal.species.name(), pos)
+        d.sprite(sprite(animal), pos)
             .frame(frame(animal))
             .rotate(animal.heading)
             .tag(animal.species.name(), animal.id);
         if animal.enraged {
             // Scarred and muddy: a shade darker all over, and a scar.
-            d.sprite(animal.species.name(), pos)
+            d.sprite(sprite(animal), pos)
                 .frame(frame(animal))
                 .rotate(animal.heading)
                 .blend(Blend::Darker)
@@ -971,6 +1060,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
 pub fn draw_marks(world: &World, d: &mut DrawList) {
     let cream = Color::hex(0xf2efe0);
     for animal in &world.animals {
+        if animal.under > 0 {
+            continue;
+        }
         let at = animal.pos + vec2(-4.0, -24.0);
         let (text, color) = match animal.state {
             State::Alert | State::Investigate if animal.sniffing => ("~", cream),

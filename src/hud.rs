@@ -347,9 +347,13 @@ pub fn draw_home(world: &World, d: &mut DrawList) {
     }
     let shown = 10;
     for take in world.ledger.iter().take(shown) {
+        let name = take.trophy.map_or_else(
+            || take.species.name().to_uppercase(),
+            |t| t.name().to_string(),
+        );
         let line = format!(
-            "{:<6} {:<8} {:<6} +{:>4} REP  ${:>4}",
-            take.species.name().to_uppercase(),
+            "{:<10} {:<8} {:<6} +{:>4} REP  ${:>4}",
+            name,
             take.weapon.name(),
             if take.clean { "CLEAN" } else { "" },
             take.rep,

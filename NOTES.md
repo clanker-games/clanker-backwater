@@ -43,6 +43,8 @@ v0.3, dated today, and commits nothing. -->
 - The snapping turtle opens its beak, then snaps and holds on. Roll to break free.
 - The revolver at 800 reputation: six quick rounds, loaded one at a time even on the move. The spear at 1,500: throw it, then pull it out of what it hit or pick it up where it fell.
 - Each hunt you carry two traps, two baits and three calls: 4 sets a trap that holds a charging animal for a moment, 5 puts down bait that draws grazers from downwind, and 6 throws a call that animals come to look at.
+- Trophies: some days a region holds a big buck or a big boar for a few days. It notices you sooner and runs at the first sign of you, and if you spook it, it leaves the region for good. Take one home for two and a half times the reputation and three times the cash.
+- The named three: Ol' Tusker in the Bayou, who fakes his first charge; Old Deacon in Blackwater, who sinks out of sight, comes up somewhere else, and drags you toward the deep water; and the Widow, who never lies alone.
 
 ## Interface
 
@@ -50,6 +52,8 @@ v0.3, dated today, and commits nothing. -->
 - A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die.
 - The prep screen tells you the hunt's wind before you launch, and a timer under your stamina shows how long your mud lasts.
 - Prep shows a small map of the clearing with its launches and the wind. Pick the time of day with the left and right arrows and the launch with up and down, or click them. The time of day shows at the top of the screen during a hunt.
+- Trail cameras, one a region, bought at prep with Z or a click: photos of what is out today and near which landmark, the trophies first.
+- The bar's wall, opened at prep with X: a photo of every trophy you brought home, with the weapon that took it, and a frame waiting for each of the named three.
 - Buy tags at prep with the digits after your weapons' or a click. Pick the region at prep with a click. Open the journal with Enter during a hunt or 0 anywhere; the swamp waits while you read. Turn pages with the arrows, the wheel or 1 to 6.
 
 ## Fixes

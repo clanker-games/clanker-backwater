@@ -21,6 +21,7 @@ use crate::daytime::Part;
 use crate::journal::Journal;
 use crate::noise::NoiseKind;
 use crate::regions::Region;
+use crate::trophies::{Mount, Notable, Trophy};
 use crate::weapons::Weapon;
 use crate::{Event, World, steps, yd};
 
@@ -63,6 +64,10 @@ pub struct Take {
     /// Killed with no tag (M5).
     #[serde(default)]
     pub poached: bool,
+    /// A notable or one of the named three (M8): banked, it goes up on the
+    /// wall.
+    #[serde(default)]
+    pub trophy: Option<Trophy>,
 }
 
 /// What the hunter keeps between hunts and between launches of the game: the
@@ -99,6 +104,19 @@ pub struct Bank {
     /// The region last picked at prep (M7), which prep offers again.
     #[serde(default)]
     pub region: Region,
+    /// The days out (M8): a hunt come home from or a death ends one.
+    #[serde(default)]
+    pub day: u32,
+    /// The notables out in the regions, the named three banked, the trail
+    /// cameras bought, and the bar's wall (M8, `trophies.rs`).
+    #[serde(default)]
+    pub notables: Vec<Notable>,
+    #[serde(default)]
+    pub fallen: Vec<Trophy>,
+    #[serde(default)]
+    pub cameras: Vec<Region>,
+    #[serde(default)]
+    pub wall: Vec<Mount>,
 }
 
 impl Bank {
@@ -117,6 +135,11 @@ impl Bank {
             daytime: Part::default(),
             launch: 0,
             region: Region::default(),
+            day: 0,
+            notables: Vec::new(),
+            fallen: Vec::new(),
+            cameras: Vec::new(),
+            wall: Vec::new(),
         }
     }
 
@@ -307,7 +330,10 @@ fn take(world: &mut World, index: usize, events: &mut Vec<Event>) {
     let Some(kill) = animal.kill else {
         return;
     };
-    let cash = world.tuning.species.of(animal.species).cash;
+    let mut cash = world.tuning.species.of(animal.species).cash;
+    if let Some(trophy) = animal.trophy {
+        cash = crate::trophies::cash(&world.tuning.trophies, trophy, cash);
+    }
     world.haul.push(Take {
         species: animal.species,
         rep: kill.rep,
@@ -315,6 +341,7 @@ fn take(world: &mut World, index: usize, events: &mut Vec<Event>) {
         weapon: kill.weapon,
         clean: kill.clean,
         poached: kill.poached,
+        trophy: animal.trophy,
     });
     let pos = world.hunter.pos();
     world
@@ -366,6 +393,7 @@ pub fn go_home(world: &mut World, events: &mut Vec<Event>) {
         rep,
         cash,
     });
+    crate::trophies::end_day(world, &haul, events);
     world.ledger = haul;
     world.phase = Phase::Home;
     world.phase_at = world.tick;
@@ -379,6 +407,7 @@ pub fn died(world: &mut World, events: &mut Vec<Event>) {
     world.mourned = true;
     let lost = std::mem::take(&mut world.haul);
     world.bank.deaths += 1;
+    crate::trophies::end_day(world, &[], events);
     world.lost = lost.len() as u32;
     if !lost.is_empty() {
         events.push(Event::HaulLost {

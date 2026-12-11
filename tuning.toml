@@ -376,6 +376,59 @@ hp = 1.3
 rep = 1.5
 telegraph_min = 0.25
 
+# The trophies (M8). A day is one trip out, ended by coming home or dying.
+# Each new day a region without a notable gets one at `chance`, for `days`
+# days, least and most; a new game's first day has none. `species` are the
+# kinds a notable may be: the deer is the buck, the hog the boar. A notable
+# spooked off the map is gone from its region for good, unless `moves` lets
+# it move to another landmark that many times first (the design leans to 0).
+# `spread` is the yards about its landmark a trophy animal is put, and
+# `cameras` what a trail camera costs in each region, in the regions' order.
+[trophies]
+chance = 0.4
+days = [2, 4]
+species = ["deer", "hog"]
+moves = 0
+spread = 6.0
+cameras = [150, 300, 500]
+
+# The notable variant: warier, not stronger. The design has aware x1.4, which
+# puts the notable deer's ring at 49 yards, past the 45 the screen shows from
+# its middle; 1.25 keeps it at 43.75. `wary` runs at the first alert.
+[trophies.notable]
+aware = 1.25
+react = 1.3
+scent = 0.4
+hp = 1.2
+rep = 2.5
+cash = 3.0
+wary = true
+
+# The named three: over the enraged row, worth more and harder to kill, with
+# their twists below.
+[trophies.named]
+hp = 1.5
+rep = 2.0
+cash = 3.0
+
+# Ol' Tusker: yards his first charge runs before he pulls up (at most half way
+# to the hunter) and squares up again.
+[trophies.tusker]
+feint = 8.0
+
+# Old Deacon: seconds under, seconds after he comes up before he may go under
+# again, and yards a second his roll drags the hunter toward the deep water.
+[trophies.deacon]
+dive = 2.5
+dive_every = 8.0
+drag = 2.0
+
+# The Widow: ordinary cottonmouths round her, least and most, from those out,
+# and the yards about her they lie.
+[trophies.widow]
+brood = [2, 3]
+nest = 5.0
+
 # `cash` is what an animal's meat and hide fetch at the launch, in dollars.
 # `body_time` is the seconds a body lies before the swamp takes it.
 [species]

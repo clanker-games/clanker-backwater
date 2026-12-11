@@ -17,6 +17,11 @@
 //! | A faint noise | Alert, facing it |
 //!
 //! Under 0.5 of `aggression` it runs where it would come.
+//!
+//! Ol' Tusker (M8, `trophies.rs`) feints the start of his first charge: it
+//! pulls up after his `feint` yards, at most half way to the hunter, and he
+//! squares up again for the whole of his warning before the charge that
+//! comes.
 
 use engine::prelude::*;
 
@@ -212,6 +217,13 @@ fn square_up(
         };
         animal.heading = animal.charge_dir.angle();
         animal.charge_left = to.length() + yd(row.overshoot);
+        // Ol' Tusker's first charge is a feint (M8): he pulls up short, at
+        // most half way, and squares up again.
+        if row.feint > 0.0 && !animal.feinted {
+            animal.feinted = true;
+            animal.feinting = true;
+            animal.charge_left = yd(row.feint).min(to.length() * 0.5);
+        }
         animal.begin(State::Charge, events);
     }
 }
@@ -238,6 +250,14 @@ fn charge(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &mut 
         }
     }
     if animal.charge_left <= 0.0 {
+        if animal.feinting {
+            animal.feinting = false;
+            if !ctx.hunter.dead {
+                animal.target = ctx.hunter.pos();
+            }
+            animal.begin(State::SquareUp, events);
+            return;
+        }
         recover(animal, row, false, ctx, events);
     }
 }
@@ -250,6 +270,7 @@ fn recover(
     events: &mut Vec<Event>,
 ) {
     animal.stunned = stunned;
+    animal.feinting = false;
     animal.begin(State::Recover, events);
     animal.until = steps(if stunned { row.stun } else { row.recover });
     if stunned {

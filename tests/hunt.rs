@@ -68,6 +68,7 @@ fn take(world: &World, species: Species, rep: u32) -> Take {
         weapon: Weapon::Knife,
         clean: true,
         poached: false,
+        trophy: None,
     }
 }
 
