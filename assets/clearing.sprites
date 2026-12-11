@@ -1,0 +1,82 @@
+# What lies over the clearing's ground: tufts of grass, reeds at the pond and the
+# crowns of the trees round it.
+
+# Tufts of grass, three of them, each 6 by 5.
+sprite tuft
+origin 3 4
+......
+..d...
+.dcd..
+dcbcd.
+.b.b..
+
+......
+...d..
+.d.cd.
+.cdcb.
+..bb..
+
+......
+.d..d.
+.cddc.
+dcbbcd
+......
+
+# Reeds at the water's edge, 5 by 8.
+sprite reed
+origin 2 7
+.n...
+.m.n.
+.c.m.
+.cdc.
+dcbc.
+.cbcd
+.bcb.
+..b..
+
+..n..
+n.m..
+m.c.d
+c.cdc
+cdcb.
+.cbc.
+.bcb.
+..b..
+
+# The crown of a tree seen from above, 16 by 16, and a smaller one.
+sprite crown
+origin 8 8
+shade topleft
+.....ffffff.....
+...ffffffffff...
+..ffffffffffff..
+.ffffffffffffff.
+.ffffffffffffff.
+ffffffffffffffff
+ffffffffffffffff
+ffffffffffffffff
+ffffffffffffffff
+ffffffffffffffff
+ffffffffffffffff
+.ffffffffffffff.
+.ffffffffffffff.
+..ffffffffffff..
+...ffffffffff...
+.....ffffff.....
+
+................
+................
+................
+.......ffff.....
+.....ffffffff...
+....ffffffffff..
+....ffffffffff..
+...ffffffffffff.
+...ffffffffffff.
+....ffffffffff..
+....ffffffffff..
+.....ffffffff...
+.......ffff.....
+................
+................
+................

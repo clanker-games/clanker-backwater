@@ -1,0 +1,64 @@
+# The clearing of M1: one small clearing in the woods with a pond's edge, 60 by
+# 38 cells of 16 pixels, 240 by 152 yards. The woods are solid to the hunter and
+# not to the animals, who come in through them and leave by them; the pond is
+# solid to both, until M2 brings shallows. Spawns: the hunter's start, the deer
+# and the hog.
+
+kind grass
+kind woods solid
+kind water solid
+
+ground grass bc noise 9
+ground water rs noise 12 edge 3 8
+ground woods ef noise 5 edge 5 8 rim topleft shadow 4 topleft
+
+scatter grass tuft 35 spacing 14 clump 48
+scatter grass reed 70 spacing 7 near water 10
+scatter woods crown 90 spacing 13
+
+map clearing
+cell 16 16
+legend . = grass
+legend T = woods
+legend ~ = water
+legend @ = grass + start
+legend d = grass + deer
+legend h = grass + hog
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTT...TTT
+TTTTTTTTTTTT......TTTTTTTTTTTT...........TTTTTTTTTTTT......T
+TTTTT....TT.............TTTTT.............TTTT....T........T
+TTT.......................T................................T
+TT........................................................TT
+TT.........................T.............................TTT
+TTT.......................TTT...........................TTTT
+TTT........................T............T...............TTTT
+TTTT............d......................TTT...............TTT
+TTTTT...................................T................TTT
+TTTTT.......d............................................TTT
+TTTTT....................................................TTT
+TTTT....................................................TTTT
+TTTT..........d.........................................TTTT
+TTTTT...................................................TTTT
+TTTTT....................................................TTT
+TTTTT.....................................................TT
+TTTTT.........................@............................T
+TTTTT......................................................T
+TTTT.......................................~~~~~~..........T
+TTT.......................................~~~~~~~~~~.......T
+TT.......................................~~~~~~~~~~~~.....TT
+TT.......................................~~~~~~~~~~~~.....TT
+TTT...........TTT........................~~~~~~~~~~~~~....TT
+TTT...........TTT........................~~~~~~~~~~~~~~...TT
+TTTT..........TTT...................h...~~~~~~~~~~~~~~~~~.TT
+TTTT...................................~~~~~~~~~~~~~~~~~~.TT
+TTT...................................~~~~~~~~~~~~~~~~~~~~TT
+TTT...................................~~~~~~~~~~~~~~~~~~~TTT
+TTT.....................................~~~~~~~~~~~~~~~.TTTT
+TTTT......................................~~~~~~~~......TTTT
+TTTT....................................................TTTT
+TTTTT...............TTTT.............TTTT...............TTTT
+TTTTTTT.......TTTTTTTTTTT...........TTTTTTTTTTTT......TTTTTT
+TTTTTTTT....TTTTTTTTTTTTTT...TTTT..TTTTTTTTTTTTTT....TTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

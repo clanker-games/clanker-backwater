@@ -1,11 +1,17 @@
-//! The game: its assets folder is its asset list, and the world clears the
-//! canvas with the tuning's color on every frame.
+//! The game as a whole: its assets, what a frame draws, the scenarios, and the
+//! engine's checks: the same input gives the same game, a snapshot restores it,
+//! and random input never breaks a per-step rule, such as a charge with no
+//! warning shown first.
+
+mod common;
 
 use std::path::Path;
 
+use backwater::scenarios::NAMES;
+use backwater::{Tuning, World};
+use common::*;
 use engine::assets::check_folder;
 use engine::prelude::*;
-use backwater::{Tuning, World};
 
 #[test]
 fn the_assets_folder_is_the_asset_list_and_it_loads() {
@@ -16,25 +22,94 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
 }
 
 #[test]
-fn the_world_clears_the_canvas_with_the_tuning_s_color() {
-    let tuning = Tuning::default();
-    let bg = tuning.bg_color;
-    let script = Script::parse_inline("right:30 a:30").expect("a valid inline script");
-    let run = Run::<World>::new(1, tuning, script);
-    let mut runner = run.runner();
-    runner.run_to(run.end());
-    let world = runner.into_state();
-
+fn a_frame_draws_the_clearing_the_hunter_the_animals_and_the_hud() {
+    let world = world("clearing");
     let mut list = DrawList::new();
     world.draw(&mut list);
-    let ops: Vec<&Op> = list.commands().iter().map(|command| &command.op).collect();
-    assert_eq!(ops, [&Op::Clear { color: bg }]);
-
+    for tag in [
+        "hunter", "deer", "hog", "health", "stamina", "weapon", "shell", "rep",
+    ] {
+        assert!(list.tagged(tag).count() > 0, "no `{tag}` drawn");
+    }
     let frame = render(&world, Overlay::Off);
     let (w, h) = World::CANVAS_SIZE;
-    for y in 0..h {
-        for x in 0..w {
-            assert_eq!(frame.pixel(x, y), bg, "pixel {x},{y}");
+    assert_eq!((frame.width(), frame.height()), (w, h));
+}
+
+#[test]
+fn every_scenario_builds_with_the_hunter_on_open_ground() {
+    for name in NAMES {
+        let world = world(name);
+        let cell = world.map.cell_at(world.hunter.pos()).expect("on the map");
+        assert_eq!(world.map.kind(cell), Some("grass"), "{name}");
+        for animal in &world.animals {
+            let cell = world.map.cell_at(animal.pos).expect("on the map");
+            assert_eq!(world.map.kind(cell), Some("grass"), "{name}: {}", animal.id);
         }
+        assert_eq!(world.check_invariants(), Ok(()), "{name}");
+    }
+}
+
+#[test]
+fn the_camera_follows_the_hunter_and_stays_on_the_map() {
+    let mut world = world("empty");
+    let area = world.map_rect();
+    let (w, h) = World::CANVAS_SIZE;
+    hold(
+        &mut world,
+        Input {
+            left: true,
+            up: true,
+            a: true,
+            ..Input::NONE
+        },
+        300,
+    );
+    assert!(world.camera.x >= area.x && world.camera.y >= area.y);
+    assert!(on_screen(&world, world.hunter.pos()));
+    hold(
+        &mut world,
+        Input {
+            right: true,
+            down: true,
+            a: true,
+            ..Input::NONE
+        },
+        600,
+    );
+    assert!(world.camera.x + w as f32 <= area.x + area.w);
+    assert!(world.camera.y + h as f32 <= area.y + area.h);
+    assert!(on_screen(&world, world.hunter.pos()));
+}
+
+fn run(script: &str) -> Run<World> {
+    let script = Script::parse_inline(script).expect("a valid inline script");
+    Run::<World>::new(3, Tuning::default(), script)
+}
+
+#[test]
+fn the_same_input_plays_the_same_game_and_a_snapshot_restores_it() {
+    let run = run(
+        "down:60 right+a:90 mouse_left@500,100:2 wait:30 mouse_left@500,100:2 b:5 wait:120 2:1 left+mouse_right:200",
+    );
+    assert_eq!(check_per_step(&run), Ok(()));
+    assert!(check_determinism(&run).is_ok());
+    assert!(check_restore(&run).is_ok());
+}
+
+#[test]
+fn random_input_never_breaks_a_rule() {
+    let batch = Batch::<World> {
+        seed: 7,
+        runs: 12,
+        frames: 1800,
+        moves: false,
+        start: BatchStart::Seed {
+            tuning: Tuning::default(),
+        },
+    };
+    let outcome = fuzz(&batch);
+    if let Some(failure) = &outcome.failure {
+        panic!("run {}: {}", failure.run, failure.failure);
     }
 }

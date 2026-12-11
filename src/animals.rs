@@ -1,0 +1,719 @@
+//! The animals' shared body: the species' rows, the one state machine, the
+//! senses, moving, harm, and drawing (design, "Animals" and "Senses").
+//!
+//! Every decision comes from two channels in M1, distance and noise; scent comes
+//! with M4. Each species has three rings round itself, in yards: inside `aware`
+//! it goes on alert and knows where the hunter is, inside `react` it commits, to
+//! flee or to charge by its kind, and inside `attack` its own move is on. A deer
+//! grazing with its head down sees by its rings times `head_down_rings`, so a
+//! hunter who moves only while its head is down, and quietly, can reach it.
+//!
+//! The states are one machine for all: grazing (unaware), alert, flight,
+//! investigating, squaring up (the warning before a charge), the charge, the
+//! recover after it, and dead. What each species does in them is in `deer.rs`
+//! and `hog.rs`; this file holds what they share.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::hunter::{Hunter, HunterTuning};
+use crate::noise::{self, NoiseKind, NoiseTuning, Noises};
+use crate::weapons::Weapon;
+use crate::{Event, World, deer, hog, steps, yd};
+
+/// The species of M1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Species {
+    Deer,
+    Hog,
+}
+
+impl Species {
+    pub const ALL: [Species; 2] = [Species::Deer, Species::Hog];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Species::Deer => "deer",
+            Species::Hog => "hog",
+        }
+    }
+}
+
+/// One species' row (design, the species table). Distances in yards, times in
+/// seconds, speeds in yards a second.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpeciesTuning {
+    pub hearing: f32,
+    pub aware: f32,
+    pub react: f32,
+    pub attack: f32,
+    /// From 0.5 up, the animal comes at what alarms it rather than run.
+    pub aggression: f32,
+    pub hp: f32,
+    pub rep: u32,
+    /// How long its move is shown before it starts, and how long it is open
+    /// after; a stun is the recover after a charge into something solid.
+    pub telegraph: f32,
+    pub recover: f32,
+    pub stun: f32,
+    pub walk: f32,
+    pub trot: f32,
+    pub run: f32,
+    pub charge: f32,
+    /// Yards a charge runs on past where the hunter stood.
+    pub overshoot: f32,
+    /// Yards from its middle at which a blow or a shot lands.
+    pub radius: f32,
+    /// The rings while its head is down, as a part of them.
+    pub head_down_rings: f32,
+    /// Seconds with the head down grazing, and up looking round, at least and
+    /// at most.
+    pub graze: [f32; 2],
+    pub look: [f32; 2],
+    /// Seconds on alert before an omnivore goes to look, and before an alert
+    /// with nothing new calms down.
+    pub alert_time: f32,
+    pub calm: f32,
+    pub flee_time: f32,
+    pub investigate_time: f32,
+    /// Radians a second it turns.
+    pub turn: f32,
+    /// Yards it wanders from where it grazes.
+    pub wander: f32,
+    /// The noise of it in flight, yards, and seconds between; its squeal when hurt.
+    pub stampede: f32,
+    pub stampede_every: f32,
+    pub squeal: f32,
+    /// Harm taken from in front, as a part: the hog is armored head on.
+    pub armor_front: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpeciesTable {
+    pub deer: SpeciesTuning,
+    pub hog: SpeciesTuning,
+    /// Seconds a body stays in the clearing.
+    pub body_time: f32,
+}
+
+impl SpeciesTable {
+    pub fn of(&self, species: Species) -> &SpeciesTuning {
+        match species {
+            Species::Deer => &self.deer,
+            Species::Hog => &self.hog,
+        }
+    }
+}
+
+/// What an animal is doing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    /// Unaware: grazing, rooting, looking round, wandering.
+    Graze,
+    /// Head up, still, facing what it noticed.
+    Alert,
+    Flee,
+    /// Going to the last noise, or to the hunter it saw.
+    Investigate,
+    /// The warning: it faces the hunter, lowers its head and paws.
+    SquareUp,
+    Charge,
+    /// After its move: still, and open.
+    Recover,
+    Dead,
+}
+
+impl State {
+    /// Whether the animal knows nothing of the hunter.
+    pub fn unaware(self) -> bool {
+        self == State::Graze
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Animal {
+    pub id: u32,
+    pub species: Species,
+    pub pos: Vec2,
+    /// Radians, −π to π.
+    pub heading: f32,
+    pub state: State,
+    /// Steps in the state.
+    pub timer: u32,
+    /// Steps the state lasts, where it has a length.
+    pub until: u32,
+    pub hp: f32,
+    pub head_down: bool,
+    /// Steps before the head goes up or down.
+    pub head_in: u32,
+    /// What it attends to: the hunter it saw, the noise it heard, or what it runs from.
+    pub target: Vec2,
+    /// Where it wanders to, while grazing.
+    pub goal: Option<Vec2>,
+    /// In flight off the map, for good.
+    pub leaving: bool,
+    /// Going to look at a loud noise at a run.
+    pub hurried: bool,
+    pub charge_dir: Vec2,
+    /// Pixels the charge has left.
+    pub charge_left: f32,
+    /// Steps its last warning was shown.
+    pub shown: u32,
+    /// Its recover is a stun.
+    pub stunned: bool,
+    /// The encounter: from its first alert at the hunter to its death.
+    pub encounter: bool,
+    /// The hunter's hits taken when the encounter began.
+    pub hurts_at: u32,
+    /// The loudest weapon fired in the encounter.
+    pub loudest: Option<Weapon>,
+    pub stampede_in: u32,
+}
+
+impl Animal {
+    pub fn new(id: u32, species: Species, pos: Vec2, heading: f32, row: &SpeciesTuning) -> Animal {
+        Animal {
+            id,
+            species,
+            pos,
+            heading,
+            state: State::Graze,
+            timer: 0,
+            until: 0,
+            hp: row.hp,
+            head_down: true,
+            head_in: steps(row.graze[0]),
+            target: pos,
+            goal: None,
+            leaving: false,
+            hurried: false,
+            charge_dir: Vec2::from_angle(heading),
+            charge_left: 0.0,
+            shown: 0,
+            stunned: false,
+            encounter: false,
+            hurts_at: 0,
+            loudest: None,
+            stampede_in: 0,
+        }
+    }
+
+    pub fn alive(&self) -> bool {
+        self.state != State::Dead
+    }
+
+    pub fn facing(&self) -> Vec2 {
+        Vec2::from_angle(self.heading)
+    }
+
+    /// Changes the state, counting from 0, and says so where it matters.
+    pub fn begin(&mut self, state: State, events: &mut Vec<Event>) {
+        if self.state == state {
+            return;
+        }
+        self.state = state;
+        self.timer = 0;
+        self.until = 0;
+        let animal = self.id;
+        match state {
+            State::Alert => events.push(Event::Alerted { animal }),
+            State::Flee => events.push(Event::Fled { animal }),
+            State::Investigate => events.push(Event::Investigated { animal }),
+            State::SquareUp => {
+                self.shown = 0;
+                events.push(Event::SquaredUp { animal });
+            }
+            State::Charge => events.push(Event::Charged { animal }),
+            _ => {}
+        }
+        if state != State::Graze {
+            self.head_down = false;
+            self.goal = None;
+        }
+    }
+
+    /// The encounter begins, if it has not: the animal has noticed the hunter.
+    pub fn meet(&mut self, hunter: &Hunter) {
+        if !self.encounter {
+            self.encounter = true;
+            self.hurts_at = hunter.hurts;
+        }
+    }
+
+    /// Turns toward an angle at most `rate` radians this step.
+    pub fn turn_to(&mut self, angle: f32, rate: f32) {
+        let diff = wrap(angle - self.heading);
+        let most = rate * DT;
+        self.heading = wrap(self.heading + diff.clamp(-most, most));
+    }
+
+    /// Turns toward a point.
+    pub fn face(&mut self, point: Vec2, rate: f32) {
+        let to = point - self.pos;
+        if to.length() > 0.5 {
+            self.turn_to(to.angle(), rate);
+        }
+    }
+}
+
+/// An angle brought into −π to π.
+pub fn wrap(angle: f32) -> f32 {
+    use std::f32::consts::{PI, TAU};
+    let mut angle = angle;
+    if !angle.is_finite() {
+        return 0.0;
+    }
+    while angle > PI {
+        angle -= TAU;
+    }
+    while angle < -PI {
+        angle += TAU;
+    }
+    angle
+}
+
+/// What an animal senses this step.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sensed {
+    /// Yards to the hunter, and whether the hunter is alive to be seen.
+    pub distance: f32,
+    pub hunter: bool,
+    pub hunter_pos: Vec2,
+    /// The rings as they are now: its head down shrinks them.
+    pub aware: bool,
+    pub react: bool,
+    pub attack: bool,
+    /// The loudest noise heard: its strength, where it was, and whether the
+    /// hunter made it.
+    pub noise: f32,
+    pub noise_pos: Vec2,
+    pub noise_by_hunter: bool,
+}
+
+/// The two channels, distance and noise, for one animal.
+pub fn sense(animal: &Animal, row: &SpeciesTuning, hunter: &Hunter, noises: &Noises) -> Sensed {
+    let hunter_pos = hunter.pos();
+    let distance = animal.pos.distance(hunter_pos) / yd(1.0);
+    let scale = if animal.state == State::Graze && animal.head_down {
+        row.head_down_rings
+    } else {
+        1.0
+    };
+    let seen = !hunter.dead;
+    let mut sensed = Sensed {
+        distance,
+        hunter: seen,
+        hunter_pos,
+        aware: seen && distance <= row.aware * scale,
+        react: seen && distance <= row.react * scale,
+        attack: seen && distance <= row.attack * scale,
+        noise: 0.0,
+        noise_pos: animal.pos,
+        noise_by_hunter: false,
+    };
+    for heard in &noises.list {
+        if heard.by_animal == Some(animal.id) {
+            continue;
+        }
+        // An animal in flight does not run from its own herd's running.
+        if animal.state == State::Flee && heard.kind == NoiseKind::Stampede {
+            continue;
+        }
+        let strength = noise::heard(heard, animal.pos, row.hearing);
+        if strength > sensed.noise {
+            sensed.noise = strength;
+            sensed.noise_pos = heard.pos;
+            sensed.noise_by_hunter = heard.by_hunter;
+        }
+    }
+    sensed
+}
+
+/// What the species' steps share and change besides the animal.
+pub struct Ctx<'a> {
+    pub hunter: &'a mut Hunter,
+    pub hunter_tuning: &'a HunterTuning,
+    pub map: &'a Map,
+    pub area: Rect,
+    pub noises: &'a mut Noises,
+    pub noise: &'a NoiseTuning,
+    pub rng: &'a mut Rng,
+    pub bursts: &'a mut Vec<Burst>,
+    pub tick: u32,
+}
+
+/// Whether an animal may stand at `point`: never in the pond, never off the map
+/// unless it is leaving, and in the woods only if `woods` allows.
+pub fn passable(ctx: &Ctx, point: Vec2, woods: bool, leaving: bool) -> bool {
+    if !ctx.area.contains(point) {
+        return leaving;
+    }
+    match ctx.map.cell_at(point).and_then(|cell| ctx.map.kind(cell)) {
+        Some("water") => false,
+        Some("woods") => woods,
+        _ => true,
+    }
+}
+
+/// Moves an animal along `dir` at `speed` yards a second, turning it that way.
+/// It goes round what stops it by trying a little to either side; true if it
+/// could not move at all.
+pub fn go(animal: &mut Animal, dir: Vec2, speed: f32, turn: f32, ctx: &Ctx, woods: bool) -> bool {
+    if dir.length() < 0.001 {
+        return false;
+    }
+    let base = dir.angle();
+    for tries in [0.0f32, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3] {
+        let way = Vec2::from_angle(base + tries);
+        let next = animal.pos + way * yd(speed) * DT;
+        if passable(ctx, next, woods, animal.leaving) {
+            animal.pos = next;
+            animal.turn_to(way.angle(), turn);
+            return false;
+        }
+    }
+    true
+}
+
+/// Runs from a point, or off the map by the nearest edge while leaving.
+pub fn flee_step(animal: &mut Animal, row: &SpeciesTuning, ctx: &Ctx) {
+    let away = if animal.leaving {
+        let from = animal.target;
+        let mut way = animal.pos - from;
+        // Lean toward the nearest edge, so a leaving animal leaves.
+        let area = ctx.area;
+        let edges = [
+            (animal.pos.x - area.x, vec2(-1.0, 0.0)),
+            (area.x + area.w - animal.pos.x, vec2(1.0, 0.0)),
+            (animal.pos.y - area.y, vec2(0.0, -1.0)),
+            (area.y + area.h - animal.pos.y, vec2(0.0, 1.0)),
+        ];
+        let mut best = edges[0];
+        for edge in edges {
+            if edge.0 < best.0 {
+                best = edge;
+            }
+        }
+        if way.length() > 0.001 {
+            way = way.normalized();
+        }
+        way + best.1 * 1.5
+    } else {
+        animal.pos - animal.target
+    };
+    let away = if away.length() < 0.001 {
+        animal.facing()
+    } else {
+        away
+    };
+    go(animal, away, row.run, row.turn * 2.0, ctx, true);
+}
+
+/// Begins a flight from a point.
+pub fn flee_from(animal: &mut Animal, from: Vec2, leaving: bool, events: &mut Vec<Event>) {
+    animal.target = from;
+    animal.leaving = animal.leaving || leaving;
+    animal.timer = 0;
+    animal.begin(State::Flee, events);
+}
+
+/// A puff of dust, of mud or of blood.
+pub const DUST: Emitter = Emitter {
+    count: 6,
+    life: 20,
+    speed: 18.0,
+    angle: -std::f32::consts::FRAC_PI_2,
+    spread: std::f32::consts::PI,
+    gravity: -10.0,
+    size: 2.0,
+    color: Color::hex(0xa08257),
+    fade: true,
+};
+
+pub const BLOOD: Emitter = Emitter {
+    count: 8,
+    life: 24,
+    speed: 28.0,
+    angle: 0.0,
+    spread: std::f32::consts::TAU,
+    gravity: 0.0,
+    size: 2.0,
+    color: Color::hex(0xa3343a),
+    fade: true,
+};
+
+/// Every animal's step, in the order they came, then the bodies that are old
+/// and the animals that left.
+pub fn step(world: &mut World, events: &mut Vec<Event>) {
+    let area = world.map_rect();
+    let World {
+        animals,
+        hunter,
+        map,
+        noises,
+        rng,
+        tuning,
+        bursts,
+        tick,
+        ..
+    } = world;
+    let mut ctx = Ctx {
+        hunter,
+        hunter_tuning: &tuning.hunter,
+        map,
+        area,
+        noises,
+        noise: &tuning.noise,
+        rng,
+        bursts,
+        tick: *tick,
+    };
+    for animal in animals.iter_mut() {
+        let row = tuning.species.of(animal.species);
+        if animal.state == State::Dead {
+            animal.timer += 1;
+            continue;
+        }
+        let sensed = sense(animal, row, ctx.hunter, ctx.noises);
+        match animal.species {
+            Species::Deer => deer::think(animal, &sensed, row, &mut ctx, events),
+            Species::Hog => hog::think(animal, &sensed, row, &mut ctx, events),
+        }
+    }
+    let body_time = steps(tuning.species.body_time);
+    animals.retain(|animal| {
+        if animal.state == State::Dead {
+            return animal.timer < body_time;
+        }
+        if !area.contains(animal.pos) {
+            events.push(Event::Left { animal: animal.id });
+            return false;
+        }
+        true
+    });
+}
+
+/// Harm to the animal at `index`, from the hunter's `weapon`: its encounter, its
+/// death and what it earns, or how it answers.
+pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events: &mut Vec<Event>) {
+    let hunter_pos = world.hunter.pos();
+    let hurts = world.hunter.hurts;
+    let tick = world.tick;
+    let row = world
+        .tuning
+        .species
+        .of(world.animals[index].species)
+        .clone();
+    let clean_bonus = world.tuning.weapons.clean_bonus;
+    let animal = &mut world.animals[index];
+    if !animal.alive() {
+        return;
+    }
+    if !animal.encounter {
+        animal.encounter = true;
+        animal.hurts_at = hurts;
+    }
+    animal.loudest = Some(Weapon::louder(animal.loudest, weapon));
+    animal.hp -= damage;
+    events.push(Event::Hit {
+        animal: animal.id,
+        damage,
+    });
+    world
+        .bursts
+        .push(Burst::new(BLOOD, animal.pos, tick, animal.id));
+    if animal.hp <= 0.0 {
+        animal.hp = 0.0;
+        animal.state = State::Dead;
+        animal.timer = 0;
+        let loudest = animal.loudest.unwrap_or(weapon);
+        let clean = hurts == animal.hurts_at;
+        let mut rep = row.rep as f32 * world.tuning.weapons.multiplier(loudest);
+        if clean {
+            rep *= clean_bonus;
+        }
+        let rep = rep.round() as u32;
+        let species = animal.species;
+        let id = animal.id;
+        world.rep += rep;
+        match world.kills.iter_mut().find(|(kind, _)| *kind == species) {
+            Some((_, count)) => *count += 1,
+            None => world.kills.push((species, 1)),
+        }
+        events.push(Event::Killed {
+            animal: id,
+            species,
+            rep,
+            weapon: loudest,
+            clean,
+        });
+        return;
+    }
+    match animal.species {
+        Species::Deer => {
+            flee_from(animal, hunter_pos, false, events);
+        }
+        Species::Hog => {
+            let (id, pos) = (animal.id, animal.pos);
+            if matches!(
+                animal.state,
+                State::Graze | State::Alert | State::Investigate | State::Flee
+            ) {
+                animal.target = hunter_pos;
+                animal.begin(State::SquareUp, events);
+            }
+            world.noises.animal(id, pos, row.squeal, NoiseKind::Squeal);
+        }
+    }
+}
+
+/// The part of a blow that lands: an armored front takes less.
+pub fn armor(animal: &Animal, row: &SpeciesTuning, from: Vec2) -> f32 {
+    let to = from - animal.pos;
+    if to.length() < 0.001 {
+        return 1.0;
+    }
+    let front = to.normalized().dot(animal.facing());
+    if front > std::f32::consts::FRAC_1_SQRT_2 {
+        row.armor_front
+    } else {
+        1.0
+    }
+}
+
+/// The frame of an animal's sprite.
+fn frame(animal: &Animal) -> u32 {
+    match animal.species {
+        Species::Deer => match animal.state {
+            State::Dead => 3,
+            State::Flee => 2,
+            State::Graze if animal.head_down => 0,
+            _ => 1,
+        },
+        Species::Hog => match animal.state {
+            State::Dead => 2,
+            State::SquareUp | State::Charge => 1,
+            _ => 0,
+        },
+    }
+}
+
+pub fn draw_shadows(world: &World, d: &mut DrawList) {
+    for animal in &world.animals {
+        d.sprite(animal.species.name(), animal.pos + vec2(2.0, 3.0))
+            .frame(frame(animal))
+            .rotate(animal.heading)
+            .blend(Blend::Darker)
+            .tag("shadow", animal.id);
+    }
+}
+
+pub fn draw(world: &World, d: &mut DrawList) {
+    for animal in &world.animals {
+        if animal.state == State::Dead {
+            d.circle(animal.pos + vec2(1.0, 2.0), 7.0, Color::hex(0x5e1f2e))
+                .tag("blood", animal.id);
+        }
+    }
+    for animal in &world.animals {
+        let mut pos = animal.pos;
+        // A hog squaring up rocks as it paws.
+        if animal.state == State::SquareUp && (animal.timer / 4) % 2 == 1 {
+            pos -= animal.facing();
+        }
+        d.sprite(animal.species.name(), pos)
+            .frame(frame(animal))
+            .rotate(animal.heading)
+            .tag(animal.species.name(), animal.id);
+    }
+}
+
+/// The marks over an animal: `!` on alert, `?` while it looks, a red `!` as a
+/// hog squares up, and stars while it is open after a charge.
+pub fn draw_marks(world: &World, d: &mut DrawList) {
+    let cream = Color::hex(0xf2efe0);
+    for animal in &world.animals {
+        let at = animal.pos + vec2(-4.0, -24.0);
+        let (text, color) = match animal.state {
+            State::Alert => ("!", cream),
+            State::Investigate => ("?", cream),
+            State::SquareUp => ("!", Color::hex(0xd4594a)),
+            State::Recover if animal.stunned => ("**", Color::hex(0xe8b83f)),
+            State::Recover => ("*", Color::hex(0xe8b83f)),
+            _ => continue,
+        };
+        d.text_scaled(at + vec2(1.0, 1.0), text, 2, Color::hex(0x1a1c2c))
+            .tag("mark", animal.id);
+        d.text_scaled(at, text, 2, color).tag("mark", animal.id);
+    }
+}
+
+/// Each animal's rings as they are now: in the debug layer always, and in the
+/// window too while `show_rings` is set.
+pub fn draw_rings(world: &World, d: &mut DrawList) {
+    for animal in &world.animals {
+        if !animal.alive() {
+            continue;
+        }
+        let row = world.tuning.species.of(animal.species);
+        let scale = if animal.state == State::Graze && animal.head_down {
+            row.head_down_rings
+        } else {
+            1.0
+        };
+        let rings = [
+            (row.aware, Color::hex(0xf2efe0)),
+            (row.react, Color::hex(0xe8b83f)),
+            (row.attack, Color::hex(0xd4594a)),
+        ];
+        for (radius, color) in rings {
+            let radius = yd(radius * scale);
+            if radius < 1.0 {
+                continue;
+            }
+            let points = noise::circle_points(animal.pos, radius);
+            if world.tuning.show_rings {
+                d.stroke(&points, 1.0, color.with_alpha(110))
+                    .closed()
+                    .tag("ring", animal.id);
+            }
+            d.debug()
+                .stroke(&points, 1.0, color)
+                .closed()
+                .tag("ring", animal.id);
+        }
+        d.debug()
+            .line(animal.pos, animal.target, Color::hex(0x9a9ba3))
+            .tag("target", animal.id);
+    }
+}
+
+/// What must never be true of the animals.
+pub fn check(world: &World) -> Result<(), String> {
+    for animal in &world.animals {
+        let row = world.tuning.species.of(animal.species);
+        let name = animal.species.name();
+        if !animal.pos.x.is_finite() || !animal.pos.y.is_finite() {
+            return Err(format!("{name} {} is at no place", animal.id));
+        }
+        if animal.state == State::Charge && animal.shown < steps(row.telegraph) {
+            return Err(format!(
+                "{name} {} charges after a warning of {} steps, under its {}",
+                animal.id,
+                animal.shown,
+                steps(row.telegraph)
+            ));
+        }
+        if animal.alive() && animal.hp <= 0.0 {
+            return Err(format!(
+                "{name} {} is alive with {} hp",
+                animal.id, animal.hp
+            ));
+        }
+    }
+    Ok(())
+}

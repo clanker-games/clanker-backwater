@@ -1,0 +1,104 @@
+//! What the tests share: a world from a scenario, a step with its events, and
+//! input that walks to a place or points the mouse at one.
+
+#![allow(dead_code)]
+
+use backwater::animals::{Animal, Species, State};
+use backwater::{Event, Tuning, World, yd};
+use engine::prelude::*;
+
+/// The world of a scenario, seed 1, with no animals walking in.
+pub fn world(start: &str) -> World {
+    world_with(start, |_| {})
+}
+
+/// The same with the tuning changed first.
+pub fn world_with(start: &str, change: impl FnOnce(&mut Tuning)) -> World {
+    let mut tuning = Tuning {
+        start: start.to_string(),
+        ..Tuning::default()
+    };
+    tuning.clearing.refill = false;
+    change(&mut tuning);
+    World::new(1, tuning)
+}
+
+/// One step, its events, and the per-step check.
+pub fn step(world: &mut World, input: Input) -> Vec<Event> {
+    let mut events = Vec::new();
+    world.step(&input, &mut events);
+    if let Err(problem) = world.check_invariants() {
+        panic!("step {}: {problem}", world.tick);
+    }
+    events
+}
+
+/// `n` steps of the same input, and every event.
+pub fn hold(world: &mut World, input: Input, n: u32) -> Vec<Event> {
+    let mut all = Vec::new();
+    for _ in 0..n {
+        all.extend(step(world, input));
+    }
+    all
+}
+
+/// The pointer on a place in the world, as the canvas sees it.
+pub fn pointer_at(world: &World, at: Vec2) -> Option<(i32, i32)> {
+    let on = at - world.camera;
+    Some((on.x.round() as i32, on.y.round() as i32))
+}
+
+/// Input that faces `at` and does nothing else.
+pub fn face(world: &World, at: Vec2) -> Input {
+    Input {
+        pointer: pointer_at(world, at),
+        ..Input::NONE
+    }
+}
+
+/// Input that faces `at` and walks toward it, on the eight ways.
+pub fn walk_to(world: &World, at: Vec2) -> Input {
+    let to = at - world.hunter.pos();
+    let mut input = face(world, at);
+    input.right = to.x > 2.0;
+    input.left = to.x < -2.0;
+    input.down = to.y > 2.0;
+    input.up = to.y < -2.0;
+    input
+}
+
+/// The first animal of a species.
+pub fn first(world: &World, species: Species) -> &Animal {
+    world
+        .animals
+        .iter()
+        .find(|animal| animal.species == species)
+        .expect("an animal of the species")
+}
+
+pub fn first_mut(world: &mut World, species: Species) -> &mut Animal {
+    world
+        .animals
+        .iter_mut()
+        .find(|animal| animal.species == species)
+        .expect("an animal of the species")
+}
+
+/// Yards between the hunter and an animal.
+pub fn yards(world: &World, animal: &Animal) -> f32 {
+    world.hunter.pos().distance(animal.pos) / yd(1.0)
+}
+
+/// Whether a point is in the view.
+pub fn on_screen(world: &World, at: Vec2) -> bool {
+    let (w, h) = World::CANVAS_SIZE;
+    Rect::new(world.camera.x, world.camera.y, w as f32, h as f32).contains(at)
+}
+
+/// Keeps an animal grazing with its head where it is for a long while.
+pub fn hold_head(animal: &mut Animal, down: bool) {
+    animal.state = State::Graze;
+    animal.head_down = down;
+    animal.head_in = 60 * 600;
+    animal.goal = None;
+}

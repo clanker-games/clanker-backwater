@@ -1,0 +1,65 @@
+# Backwater's colors, at most 32, from Logger's palette. Each material is a ramp,
+# dark to light, its dark shades toward blue and its light ones toward yellow.
+k ink          #1a1c2c
+w cream        #f2efe0
+
+# Grass of the clearing.
+a grass_deep   #22402f
+b grass_dark   #33593a
+c grass        #4a7840
+d grass_light  #6f9a4e
+
+# The woods round the clearing, bluer and darker than the grass.
+e pine_dark    #183230
+f pine         #24493f
+g pine_light   #3a6b51
+
+# The hog's hide, and the knife's handle.
+h bark_dark    #36262a
+i bark         #5c3f2f
+j bark_light   #85603f
+
+# The deer's coat, and mud.
+l dirt_dark    #5e4a3c
+m dirt         #7d6449
+n dirt_light   #a08257
+
+# Steel: the shotgun's barrels and the knife's blade.
+o stone_dark   #45475a
+p stone        #686b7a
+q stone_light  #9a9ba3
+
+# The pond.
+r water_deep   #1e3658
+s water        #2f5e86
+t water_light  #5289b0
+
+# Blood, and what warns: a hog squaring up.
+u red_dark     #5e1f2e
+v red          #a3343a
+x red_light    #d4594a
+
+# Skin, and the hog's snout.
+y skin_dark    #a3644f
+z skin         #d99a73
+A skin_light   #f2c49b
+
+# The hunter's coat.
+B denim_dark   #26375e
+C denim        #3c5a91
+D denim_light  #5f82bd
+
+# The hunter's cap, blaze orange gone yellow.
+F yellow_dark  #b07a2a
+E yellow       #e8b83f
+
+ramp grass a b c d
+ramp pine e f g
+ramp bark h i j
+ramp dirt l m n
+ramp stone o p q
+ramp water r s t
+ramp red u v x
+ramp skin y z A
+ramp denim B C D
+ramp yellow F E

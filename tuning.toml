@@ -1,1 +1,144 @@
+# Backwater's numbers, in the design's units: yards, seconds, yards a second.
+# The world turns yards into pixels, 4 to a yard. `cargo play` reads this file
+# again when it changes; `cargo sim --set key=value` overrides one value a run.
+
 bg_color = "#202838"
+# Where the game starts: clearing, deer, hog or empty (src/scenarios.rs).
+start = "clearing"
+# Every animal's rings in the window too, while tuning. Always in --overlay.
+show_rings = false
+
+[hunter]
+walk = 7.5
+sneak = 3.75
+sprint = 15.0
+diagonal = 0.75
+roll_speed = 14.0
+roll_time = 0.5
+roll_safe = 0.3
+roll_gap = 0.8
+tap = 0.2
+stamina = 100.0
+roll_cost = 33.0
+sprint_cost = 25.0
+regain = 20.0
+regain_after = 0.5
+health = 4
+hurt_safe = 0.8
+knock = 10.0
+knock_time = 0.2
+stride_walk = 0.4
+stride_sneak = 0.5
+stride_sprint = 0.25
+noise_walk = 5.0
+noise_sneak = 2.0
+noise_sprint = 20.0
+noise_roll = 25.0
+
+[noise]
+faint = 2.0
+clear = 8.0
+loud = 40.0
+ring_time = 0.6
+ring_most = 60.0
+
+[weapons]
+shells = 2
+load_time = 0.8
+fire_gap = 0.25
+pellets = 8
+spread = 0.2
+pellet_damage = 0.75
+range = 15.0
+shot_noise = 80.0
+slash_reach = 2.0
+slash_arc = 1.05
+slash_damage = 1.0
+slash_gap = 0.35
+thrust_reach = 2.8
+thrust_arc = 0.44
+thrust_damage = 1.5
+thrust_wind = 0.25
+thrust_gap = 0.4
+recover_bonus = 2.5
+knife_noise = 5.0
+shotgun_rep = 2.5
+knife_rep = 5.0
+clean_bonus = 1.25
+trace_time = 0.12
+
+[camera]
+lead = 12.0
+follow = 0.12
+
+[clearing]
+deer = 3
+hogs = 1
+refill = true
+arrive_every = 20.0
+arrive_away = 60.0
+
+[species]
+body_time = 20.0
+
+[species.deer]
+hearing = 1.4
+aware = 35.0
+react = 25.0
+attack = 0.0
+aggression = 0.0
+hp = 3.0
+rep = 15
+telegraph = 0.0
+recover = 0.0
+stun = 0.0
+walk = 2.0
+trot = 6.0
+run = 16.0
+charge = 0.0
+overshoot = 0.0
+radius = 2.5
+head_down_rings = 0.0
+graze = [3.0, 7.0]
+look = [1.5, 3.5]
+alert_time = 2.0
+calm = 4.0
+flee_time = 4.0
+investigate_time = 0.0
+turn = 3.0
+wander = 6.0
+stampede = 30.0
+stampede_every = 0.5
+squeal = 0.0
+armor_front = 1.0
+
+[species.hog]
+hearing = 1.0
+aware = 30.0
+react = 20.0
+attack = 6.0
+aggression = 0.6
+hp = 6.0
+rep = 40
+telegraph = 0.5
+recover = 1.5
+stun = 2.5
+walk = 1.0
+trot = 5.0
+run = 12.0
+charge = 18.0
+overshoot = 6.0
+radius = 2.0
+head_down_rings = 0.6
+graze = [3.0, 8.0]
+look = [1.0, 2.5]
+alert_time = 1.5
+calm = 6.0
+flee_time = 4.0
+investigate_time = 8.0
+turn = 2.5
+wander = 4.0
+stampede = 20.0
+stampede_every = 0.5
+squeal = 45.0
+armor_front = 0.5

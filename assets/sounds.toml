@@ -1,0 +1,46 @@
+# The hunter's sounds, made of layers (A112). An animal's voice is a recording
+# the owner picks by ear, so the deer and the hog are silent until then.
+
+# The shotgun: the engine's gunshot, a bigger, duller gun than its pistol.
+shotgun = { preset = "gunshot", pitch = 0.6, stretch = 1.5, energy = -21, vary = 1.0 }
+
+# Two shells pushed into the breech and the action closed: a knock on steel.
+reload = { preset = "knock", pitch = 1.6, stretch = 0.6, energy = -30, vary = 1.0 }
+
+# A blow taken: weight, and the breath knocked out.
+hurt = { preset = "thud", pitch = 0.8, energy = -25 }
+
+# A roll through the grass: rough, and a soft knock as the hunter comes up.
+roll = { preset = "drag", pitch = 1.2, stretch = 0.6, energy = -30, vary = 1.0 }
+
+# The knife through the air: a short swish of high noise that falls.
+[slash]
+energy = -32
+vary = 1.0
+
+[[slash.layer]]
+kind = "noise"
+filter = "band"
+hz = [4200, 1800]
+sweep = 0.08
+decay = 0.05
+rise = 0.03
+
+# The thrust: lower and heavier, a blade going in.
+[thrust]
+energy = -28
+vary = 1.0
+
+[[thrust.layer]]
+kind = "noise"
+filter = "band"
+hz = [2400, 900]
+sweep = 0.1
+decay = 0.06
+rise = 0.05
+
+[[thrust.layer]]
+kind = "thump"
+hz = [180, 90]
+decay = 0.05
+level = 0.3
