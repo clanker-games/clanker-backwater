@@ -18,6 +18,9 @@ v0.3, dated today, and commits nothing. -->
 - A hog squares up and paws before it charges. Roll across the charge, then strike while it recovers: the knife does far more then. Its head is armored.
 - A shot sends every deer running for good, and brings the hog to see.
 - Reputation for each kill: more for a quieter weapon and more when you took no harm. It stays when you die.
+- The ground matters: mud is quiet but slow, brush is loud, the deer trail is quiet, the boardwalk is quick but loud, and anything moving through water splashes.
+- A gator lies in the pond with only its eyes showing. It hears a splash from far off, goes still at a gunshot, and opens its jaws wide before it lunges. If it bites, roll to break out of its death roll before it bites again; after a lunge its flank is open.
+- Running animals trample loudly enough to be heard, and a deer that bolts through the shallows can wake the gator.
 
 ## Interface
 
