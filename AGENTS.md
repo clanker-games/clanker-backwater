@@ -11,7 +11,7 @@ A top-down swamp hunting game on Clanker Engine, a 2D engine in Rust made for AI
 
 ## The project
 
-- The canvas is 320×180. The window scales it ×4, and screenshots ×2 unless `--scale` says otherwise.
+- The canvas is 640×360 (`CANVAS_SIZE`), 4 pixels a yard. The window scales it ×2, and screenshots ×1 unless `--scale` says otherwise. The game reads the mouse (`POINTER`) and Shift, the digits and the wheel (`KEYS`).
 - The origin is top-left, +x is right, +y is down. Units are pixels and seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
 - `src/lib.rs` is the game, a `World` that implements the engine's `Game`, whose `NAME` is `backwater` and `TITLE` `Backwater`. `tuning.toml` holds its tuning, `bg_color = "#202838"`, the clear color. Asset files go in `assets/`, which does not exist yet.

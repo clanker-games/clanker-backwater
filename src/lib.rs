@@ -42,6 +42,13 @@ pub struct World {
 impl Game for World {
     const NAME: &'static str = "backwater";
     const TITLE: &'static str = "Backwater";
+    /// 640×360 at 4 pixels a yard, the screen 160 by 90 yards (design, "On
+    /// Clanker Engine").
+    const CANVAS_SIZE: (u32, u32) = (640, 360);
+    /// The mouse aims and attacks.
+    const POINTER: bool = true;
+    /// Shift sneaks, and the digits and the wheel swap weapons.
+    const KEYS: bool = true;
 
     /// Every file in `assets/`, by its path from that folder,
     /// embedded with `include_bytes!`. A test fails on a file there that this list

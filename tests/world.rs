@@ -31,8 +31,9 @@ fn the_world_clears_the_canvas_with_the_tuning_s_color() {
     assert_eq!(ops, [&Op::Clear { color: bg }]);
 
     let frame = render(&world, Overlay::Off);
-    for y in 0..CANVAS_H {
-        for x in 0..CANVAS_W {
+    let (w, h) = World::CANVAS_SIZE;
+    for y in 0..h {
+        for x in 0..w {
             assert_eq!(frame.pixel(x, y), bg, "pixel {x},{y}");
         }
     }
