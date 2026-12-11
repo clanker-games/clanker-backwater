@@ -91,6 +91,39 @@ ring = 7.0
 see = 0.7
 fade = 0.3
 
+# Cover (src/cover.rs): an animal in the woods or the brush more than `edge`
+# yards in from the patch's edge (0: anywhere in it), and more than `near` yards
+# from the hunter,
+# has `hide` of it dropped (1 is out of sight, less shows specks of it through
+# the leaves). It comes into sight over the next `band` yards out. One warning,
+# charging, open after a charge or in a death roll always shows. The tells: a
+# hidden animal rustles the cover `rustle` times a second while it walks and
+# `rustle_still` while it stands, each rustle `rustle_time` seconds, and always
+# while it runs; one that notices something or runs puts up a bird, in the air
+# `flush_time` seconds at `flush_speed` yards a second, no more than one each
+# `flush_gap` seconds. At night eyes shine through the leaves as in the open.
+[cover]
+band = 3.0
+rustle = 0.6
+rustle_still = 0.15
+rustle_time = 0.5
+flush_time = 2.0
+flush_speed = 10.0
+flush_gap = 4.0
+
+[cover.woods]
+edge = 3.0
+near = 8.0
+hide = 1.0
+
+# The brush's patches are strips a cell or two wide, so it hides out to its rim
+# (`edge` 0), and never all of the animal: a part of its back or head shows
+# through the stalks.
+[cover.brush]
+edge = 0.0
+near = 12.0
+hide = 0.7
+
 [weapons]
 shells = 2
 load_time = 0.8

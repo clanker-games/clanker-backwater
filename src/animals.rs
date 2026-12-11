@@ -1006,6 +1006,10 @@ pub fn draw_shadows(world: &World, d: &mut DrawList) {
         if animal.species.ambusher() && animal.head_down || animal.under > 0 {
             continue;
         }
+        // One hidden in cover casts none to give it away.
+        if !crate::cover::seen(world, animal) {
+            continue;
+        }
         d.sprite(sprite(animal), animal.pos + vec2(2.0, 3.0))
             .frame(frame(animal))
             .rotate(animal.heading)
@@ -1026,10 +1030,18 @@ pub fn draw(world: &World, d: &mut DrawList) {
         if animal.under > 0 {
             continue;
         }
+        // Deep in cover it shows in specks through the leaves, or not at all.
+        let hidden = crate::cover::hidden(world, animal);
+        if hidden >= 1.0 {
+            continue;
+        }
         let mut pos = animal.pos;
         // A hog squaring up rocks as it paws.
         if animal.state == State::SquareUp && (animal.timer / 4) % 2 == 1 {
             pos -= animal.facing();
+        }
+        if hidden > 0.0 {
+            d.layer();
         }
         d.sprite(sprite(animal), pos)
             .frame(frame(animal))
@@ -1052,15 +1064,23 @@ pub fn draw(world: &World, d: &mut DrawList) {
             )
             .tag("scar", animal.id);
         }
+        if hidden > 0.0 {
+            d.end_layer()
+                .dissolve(hidden, COVER_SEED ^ animal.id)
+                .tag("hidden", animal.id);
+        }
     }
 }
+
+/// The world's noise a hidden animal's specks are picked by.
+const COVER_SEED: u32 = 0xc0fe;
 
 /// The marks over an animal: `!` on alert, `?` while it looks, a red `!` as a
 /// hog squares up, and stars while it is open after a charge.
 pub fn draw_marks(world: &World, d: &mut DrawList) {
     let cream = Color::hex(0xf2efe0);
     for animal in &world.animals {
-        if animal.under > 0 {
+        if animal.under > 0 || !crate::cover::seen(world, animal) {
             continue;
         }
         let at = animal.pos + vec2(-4.0, -24.0);

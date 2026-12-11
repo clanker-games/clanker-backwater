@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 pub mod animals;
 pub mod camera;
 pub mod canopy;
+pub mod cover;
 pub mod daytime;
 pub mod deer;
 pub mod gator;
@@ -103,6 +104,8 @@ pub struct Tuning {
     pub hunter: HunterTuning,
     pub noise: NoiseTuning,
     pub terrain: TerrainTuning,
+    /// Animals hidden deep in the woods and the brush, and the tells.
+    pub cover: cover::CoverTuning,
     pub weapons: WeaponsTuning,
     pub rifle: RifleTuning,
     /// M7's revolver and spear.
@@ -180,6 +183,10 @@ pub enum Event {
     },
     /// An animal went to look at a noise or at the hunter.
     Investigated {
+        animal: u32,
+    },
+    /// A bird flew up out of the cover an animal is hidden in.
+    Flushed {
         animal: u32,
     },
     /// A hog squared up, the warning before its charge.
@@ -428,6 +435,9 @@ pub struct World {
     pub outcomes: Vec<trophies::Outcome>,
     #[serde(default)]
     pub looking: Option<trophies::Look>,
+    /// Birds in the air, put up out of cover by hidden animals.
+    #[serde(default)]
+    pub flushes: Vec<cover::Flush>,
 }
 
 impl World {
@@ -538,6 +548,7 @@ impl World {
             bursts: Vec::new(),
             outcomes: Vec::new(),
             looking: None,
+            flushes: Vec::new(),
         };
         if phase == Phase::Hunt {
             scenarios::build(&mut world, start);
@@ -767,6 +778,7 @@ impl Game for World {
         }
         scenarios::refill(self, events);
         camera::follow(self);
+        cover::step(self, first, events);
         journal::watch(self, first, events);
         self.prev_input = *input;
     }
@@ -805,12 +817,14 @@ impl Game for World {
             canopy::draw_ring(self, view, d);
         }
         animals::draw(self, d);
+        cover::draw_rustles(self, d);
         trophies::draw_bubbles(self, d);
         tools::draw(self, d);
         spear::draw(self, d);
         if !under {
             hunter::draw(&self.hunter, &self.arms, d);
         }
+        cover::draw_flushes(self, d);
         if !lit {
             weapons::draw(&self.arms, self.tick, d);
         }
@@ -891,6 +905,7 @@ impl Game for World {
             return Err(format!("the hunter has {} steps of mud", self.hunter.mud));
         }
         canopy::check(self)?;
+        cover::check(self)?;
         hunt::check(self)?;
         regions::check(self)?;
         spear::check(self)?;

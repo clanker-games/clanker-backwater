@@ -45,6 +45,7 @@ v0.3, dated today, and commits nothing. -->
 - Each hunt you carry two traps, two baits and three calls: 4 sets a trap that holds a charging animal for a moment, 5 puts down bait that draws grazers from downwind, and 6 throws a call that animals come to look at.
 - Trophies: some days a region holds a big buck or a big boar for a few days. It notices you sooner and runs at the first sign of you, and if you spook it, it leaves the region for good. Take one home for two and a half times the reputation and three times the cash.
 - The named three: Ol' Tusker in the Bayou, who fakes his first charge; Old Deacon in Blackwater, who sinks out of sight, comes up somewhere else, and drags you toward the deep water; and the Widow, who never lies alone.
+- Animals deep in the trees can't be seen until you get close or they come near the edge, and in the brush only a glimpse of them shows. Watch for rustling leaves, shaking treetops and a bird flying up.
 
 ## Interface
 

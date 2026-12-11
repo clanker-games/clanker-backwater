@@ -18,7 +18,8 @@
 //! yards of him are drawn after him, each with its leaves dropped in blots, a
 //! `see` part of them over him and fewer out to the ring's edge, opening and
 //! closing over `fade` seconds as he goes in and out. The animals are drawn
-//! over the trees, as they always were. The numbers are `[terrain.canopy]` in
+//! over the trees, faded by `cover.rs` when they are deep in them, and a crown
+//! shakes when a hidden animal pushes through under it. The numbers are `[terrain.canopy]` in
 //! `tuning.toml`.
 
 use engine::prelude::*;
@@ -364,9 +365,12 @@ fn lifted(world: &World, crown: &Crown) -> bool {
 
 /// The crowns under the figures: every one in `view` but those in the ring.
 pub fn draw(world: &World, view: Rect, d: &mut DrawList) {
+    let rustles = crate::cover::rustles(world);
     for crown in crowns(&world.map, view) {
         if !lifted(world, &crown) {
-            d.sprite("crown", crown.at)
+            // Over a hidden animal on the move the crown shakes (`cover.rs`).
+            let at = crown.at + crate::cover::shake(world, &rustles, crown.at);
+            d.sprite("crown", at)
                 .frame(crown.frame)
                 .tag("canopy", crown.id);
         }

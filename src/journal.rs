@@ -319,10 +319,12 @@ pub struct Jot {
     pub tick: u32,
 }
 
-/// Whether an animal can be seen: alive or just killed, and in the view.
+/// Whether an animal can be seen: alive or just killed, in the view, and not
+/// hidden deep in cover (`cover.rs`).
 fn in_view(world: &World, animal: &Animal) -> bool {
     let (w, h) = <World as Game>::CANVAS_SIZE;
     Rect::new(world.camera.x, world.camera.y, w as f32, h as f32).contains(animal.pos)
+        && crate::cover::seen(world, animal)
 }
 
 /// What the step showed, written into the journal: the events of the step,

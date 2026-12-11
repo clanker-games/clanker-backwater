@@ -1089,7 +1089,11 @@ pub fn draw_names(world: &World, d: &mut DrawList) {
         let Some(trophy) = animal.trophy else {
             continue;
         };
-        if !animal.alive() || animal.under > 0 || (!trophy.named() && !animal.encounter) {
+        if !animal.alive()
+            || animal.under > 0
+            || (!trophy.named() && !animal.encounter)
+            || !crate::cover::seen(world, animal)
+        {
             continue;
         }
         // Only near enough to make the animal out, so a name far off does not
