@@ -3,8 +3,8 @@
 //! inside its `react` ring it squares up: it faces the hunter, lowers its head,
 //! raises its bristles and paws for its `telegraph`. Then it charges in a
 //! straight line at where the hunter stood, on past by `overshoot`, and is open
-//! for its `recover` after; a charge into the woods or the deep water stuns it
-//! for longer. Mud slows its charge as it slows the hunter. A roll through the charge in its safe part takes no harm.
+//! for its `recover` after; a charge into the thick woods or the deep water stuns it
+//! for longer, and under the trees' edge, the canopy, it runs on. Mud slows its charge as it slows the hunter. A roll through the charge in its safe part takes no harm.
 //!
 //! | Stimulus | The hog, `aggression` 0.5 or more |
 //! |---|---|
@@ -233,7 +233,9 @@ fn square_up(
 fn charge(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &mut Vec<Event>) {
     let step = yd(row.charge) * ctx.terrain.speed_at(ctx.map, animal.pos) * DT;
     let next = animal.pos + animal.charge_dir * step;
-    if !animals::passable(ctx, next, false, false) {
+    // The thick woods stop it; under the trees' edge it runs on.
+    let canopy = crate::canopy::canopy_at(ctx.map, &ctx.terrain.canopy, next);
+    if !animals::passable(ctx, next, false, false) && !canopy {
         recover(animal, row, true, ctx, events);
         return;
     }

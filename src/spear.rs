@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::animals;
 use crate::noise::NoiseKind;
-use crate::terrain::Ground;
 use crate::weapons::Weapon;
 use crate::{Event, World, steps, yd};
 
@@ -102,13 +101,17 @@ pub fn fly(world: &mut World, events: &mut Vec<Event>) {
                 animals::harm(world, index, damage, Weapon::Spear, events);
                 return;
             }
-            // The woods or the map's edge stop it, a little short.
+            // The woods or the map's edge stop it, a little short. Thrown
+            // from under the trees, it flies out of them first.
+            let thrown = at - dir * (yd(world.tuning.spear.range) - left);
+            let canopy = &world.tuning.terrain.canopy;
             let mut fell = None;
             let mut gone = 0.0;
             while gone < stretch {
                 gone = (gone + 2.0).min(stretch);
                 let point = at + dir * gone;
-                if !area.contains(point) || Ground::at(&world.map, point) == Ground::Woods {
+                if !area.contains(point) || crate::canopy::stops(&world.map, canopy, thrown, point)
+                {
                     fell = Some(at + dir * (gone - 4.0).max(0.0));
                     break;
                 }

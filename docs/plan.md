@@ -6,6 +6,16 @@ The milestones are in `design.md`. This is where the work stands.
 
 **M8, trophies, is built and tested headless on top of M1 to M7, so every milestone in `design.md` is in, without M7's coyote, and none of the eight has been played yet.** The game begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
 
+### Canopy
+
+- Asked for by the owner, 2026-12-11: the hunter walks slowly in under the trees, and the leaves round him thin to a see-through ring.
+- **Before**, the woods were a wall to the hunter (the map's `woods solid`) and open to the animals; their crowns were a `scatter` line of the map, drawn with the ground under every figure. A bullet and a thrown spear stopped at the first woods pixel, a hog's charge into the woods stunned it, and shotgun pellets and the animals' senses never looked at the woods.
+- **Now** (`src/canopy.rs`, `[terrain.canopy]`): a woods cell within `reach` (8 yards, two cells) of ground he can stand on is the canopy. He walks there at `speed` (0.5) of his speed, whatever the gait; deeper woods are still a wall, so the map's edge and the thick woods keep him in. A narrow clump, as the tree island in the brush, can be crossed. The map is not changed: `woods` stays solid, and the hunter moves by `canopy::move_body`, the engine's stepping with the canopy let through. The per-step checks hold that he is never in the thick woods.
+- **The crowns** are drawn by `canopy.rs` from a hash of each 13-pixel square in the woods, as the scatter line placed them, so they stand still and need no state; the scatter line is gone from `clearing.map`. While he is under the trees the crowns within `ring` (7 yards) of him are drawn over him, each in its own layer dissolved by the world's noise: `see` (0.7) of the leaves over him dropped, fewer out to the ring's edge, the ring opening and closing over `fade` (0.3 seconds). He counts steps under the trees (`Hunter::under`, saved, 0 in older saves).
+- **A shot or a throw from under the trees** flies out of them; the woods stop it once it is out, or at the thick woods. One from the open still stops at the trees' edge. **A hog's charge** runs on in under the canopy and is stunned only by the thick woods. **His lamp and beam at night** cast their shadows from a map with the canopy round him opened (`canopy::shade`), since a light in a solid cell lights nothing.
+- Left for later, on purpose: cover. The animals see, hear and smell him under the trees as in the open, and they are drawn over the crowns as before. The gator still never goes into the woods, so the trees by the water are out of its reach.
+- Ten new tests in `tests/canopy.rs`. Pictures of the hunter under the trees at midday, dusk and night were rendered headless; they are with the owner, not in the repo. Not played.
+
 ### Art pass
 
 - Asked for by the owner after a look at the scenery, 2026-12-11. Looks only: no animal, weapon or rule acts differently, and every earlier test passes unchanged.
@@ -106,7 +116,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ### Checks run
 
-- `cargo test` passes (187 tests), and clippy passes on the game's own package with warnings as errors, and `cargo fmt` is clean. `cargo lint` over the tools, `cargo sim` and `cargo play` were not run where M1 to M8 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
+- `cargo test` passes (197 tests), and clippy passes on the game's own package with warnings as errors, and `cargo fmt` is clean. `cargo lint` over the tools, `cargo sim` and `cargo play` were not run where M1 to M8 were built, for want of the sound library the window needs; the headless simulator was built apart from the window to take screenshots and measure the splash. Run `cargo lint` and `cargo play` once on the owner's machine.
 
 ## Settled by the owner, 2026-12-10
 
@@ -129,6 +139,7 @@ A module a system, each with its table in `tuning.toml` and its test file, as th
 | `wind.rs` | The hunt's wind, its shifts, the drift and the grass toss |
 | `scent.rs` | The plume, an animal's nose filling and draining, mud's cut |
 | `terrain.rs` | The kinds of ground, what each does to noise and speed, how near water a place is, the light on the water |
+| `canopy.rs` | The woods' edge the hunter walks under, the trees' crowns and the see-through ring over him |
 | `weapons.rs` | The weapons, the loadout of two, swapping, the shotgun and the knife |
 | `rifle.rs` | The rifle's shot, its bolt and the scope |
 | `revolver.rs` | The revolver's six rounds, loading a round at a time, its shot |

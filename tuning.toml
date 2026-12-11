@@ -78,6 +78,19 @@ speed = 0.6
 noise = 1.4
 speed = 1.1
 
+# The woods' edge, where the hunter may walk under the trees (src/canopy.rs):
+# woods within `reach` yards of open ground, a cell being 4 yards. Under them
+# he goes at `speed`, a part of his speed in place of the ground's, so a walk
+# is a sneak's pace. Over him the crowns thin in a ring of `ring` yards'
+# radius, `see` of the leaves over him dropped and fewer out to its edge,
+# opening and closing over `fade` seconds.
+[terrain.canopy]
+reach = 8.0
+speed = 0.5
+ring = 7.0
+see = 0.7
+fade = 0.3
+
 [weapons]
 shells = 2
 load_time = 0.8

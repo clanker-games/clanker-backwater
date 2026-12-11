@@ -416,11 +416,14 @@ pub fn draw_light(world: &World, d: &mut DrawList) {
         return;
     }
     let pos = world.hunter.pos();
+    // Under the trees, the canopy round him lets his light through.
+    let shade = crate::canopy::shade(world, yd(light.lamp.max(light.beam)));
+    let map = shade.as_ref().unwrap_or(&world.map);
     if light.lamp > 0.0 {
         d.light(pos, yd(light.lamp), Color::rgb(235, 225, 200))
             .bands(5)
             .dither()
-            .shadows(&world.map)
+            .shadows(map)
             .tag("lamp", 0);
     }
     if light.beam > 0.0 {
@@ -428,7 +431,7 @@ pub fn draw_light(world: &World, d: &mut DrawList) {
             .bands(6)
             .dither()
             .cone(world.hunter.aim, light.beam_angle.to_radians())
-            .shadows(&world.map)
+            .shadows(map)
             .tag("beam", 0);
     }
 }

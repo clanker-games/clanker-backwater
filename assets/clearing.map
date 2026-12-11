@@ -1,6 +1,7 @@
 # The clearing: one small clearing in the woods round a pond, 60 by 38 cells of
 # 16 pixels, 240 by 152 yards. The woods are solid to the hunter and not to the
-# animals, who come in through them and leave by them. The deep water is solid
+# animals, who come in through them and leave by them; the hunter walks only
+# their edge, under the trees (src/canopy.rs, which draws the trees' crowns). The deep water is solid
 # to everything but the gator; a ring of shallows round it is not, and a step or
 # a run there is a splash (M2). A trail comes down from the north to a dock out
 # over the pond; dry brush lies to the north-east and round the island of woods;
@@ -39,7 +40,6 @@ scatter shallows reed 30 spacing 9
 scatter water lily 18 spacing 10 clump 56 near shallows 36
 scatter mud puddle 30 spacing 12
 scatter brush stalk 80 spacing 6
-scatter woods crown 90 spacing 13
 
 map clearing
 cell 16 16

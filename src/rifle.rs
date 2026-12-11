@@ -13,7 +13,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::animals;
 use crate::noise::NoiseKind;
-use crate::terrain::Ground;
 use crate::weapons::{Trace, Weapon, ray_circle};
 use crate::{Event, World, steps, yd};
 
@@ -84,20 +83,17 @@ pub fn flight(world: &World, from: Vec2, dir: Vec2) -> f32 {
 }
 
 /// How far anything flying from `from` along `dir` goes, out to `range`
-/// yards: less where it meets the woods or the map's edge.
+/// yards: less where it meets the woods or the map's edge. A shot from under
+/// the trees flies out of them first (`canopy::flight`).
 pub fn flight_to(world: &World, from: Vec2, dir: Vec2, range: f32) -> f32 {
-    let range = yd(range);
-    let area = world.map_rect();
-    let stride = 2.0;
-    let mut at = 0.0;
-    while at < range {
-        let point = from + dir * at;
-        if !area.contains(point) || Ground::at(&world.map, point) == Ground::Woods {
-            return at;
-        }
-        at += stride;
-    }
-    range
+    crate::canopy::flight(
+        &world.map,
+        world.map_rect(),
+        &world.tuning.terrain.canopy,
+        from,
+        dir,
+        yd(range),
+    )
 }
 
 /// A shot: its noise, every animal in an encounter now counts the rifle, and

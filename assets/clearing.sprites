@@ -45,6 +45,8 @@ cdcb.
 
 # The crown of a tree seen from above, 16 by 16: three crowns of lumped
 # leaves, each lump lit on its top-left and shaded under, and a smaller one.
+# Drawn by src/canopy.rs, not by a scatter line, so it can be drawn over the
+# hunter under the trees.
 sprite crown
 origin 8 8
 shade topleft

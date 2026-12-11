@@ -6,12 +6,15 @@
 //! from harm for its first part and loud all through, and one pool of stamina
 //! pays for the roll and the sprint and comes back while the hunter walks or
 //! stands. The hunter faces the pointer. Each gait makes its noise once a stride.
+//! The woods' edge is the canopy, where the hunter walks under the trees at the
+//! canopy's speed (`canopy.rs`); deeper woods are a wall.
 //! Mud put on at a mud bank (`hunt.rs`) covers the hunter's scent for a while,
 //! and the water washes it off (`scent.rs`).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::canopy;
 use crate::noise::{NoiseKind, Noises};
 use crate::terrain::{self, TerrainTuning};
 use crate::weapons::{Arms, Weapon};
@@ -128,6 +131,10 @@ pub struct Hunter {
     pub venom_in: u32,
     #[serde(default)]
     pub venom_every: u32,
+    /// Steps the hunter has been under the trees, up to the canopy's `fade`,
+    /// and back down out from under them: how open the ring over him is.
+    #[serde(default)]
+    pub under: u32,
 }
 
 impl Hunter {
@@ -159,6 +166,7 @@ impl Hunter {
             venom: 0,
             venom_in: 0,
             venom_every: 0,
+            under: 0,
         };
         hunter.place(at);
         hunter
@@ -354,7 +362,12 @@ pub fn step(
     }
 
     let sprinting = !hunter.rolling() && moving && hunter.a_held > tap && hunter.stamina > 0.0;
-    let footing = ground.speed_at(map, hunter.pos());
+    // Under the trees the hunter goes at the canopy's speed, whatever the gait.
+    let footing = if canopy::under(map, hunter.pos()) {
+        ground.canopy.speed
+    } else {
+        ground.speed_at(map, hunter.pos())
+    };
     let velocity = if hunter.rolling() {
         hunter.gait = Gait::Roll;
         hunter.roll_at += 1;
@@ -394,8 +407,14 @@ pub fn step(
         Vec2::ZERO
     };
 
-    map.move_body(&mut hunter.body, velocity * DT);
+    canopy::move_body(map, &ground.canopy, &mut hunter.body, velocity * DT);
     keep_inside(&mut hunter.body, area);
+    let fade = steps(ground.canopy.fade).max(1);
+    hunter.under = if canopy::under(map, hunter.pos()) {
+        (hunter.under + 1).min(fade)
+    } else {
+        hunter.under.saturating_sub(1)
+    };
 
     // Stamina.
     if hunter.gait == Gait::Sprint {

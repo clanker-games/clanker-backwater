@@ -16,6 +16,9 @@
 //! | Shallows | ×1.5, as a splash | −15% |
 //! | Mud | ×0.5 | −40% |
 //! | Boardwalk | ×1.4 | +10% |
+//!
+//! The woods are a wall to the hunter but at their edge, the canopy, where he
+//! walks slowly under the trees (`canopy.rs`).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -83,6 +86,8 @@ pub struct TerrainTuning {
     /// Yards from water, at most, at which an animal hears a splash with its
     /// `splash` hearing: in the water or next to it.
     pub near_water: f32,
+    /// The woods' edge, where the hunter walks under the trees (`canopy.rs`).
+    pub canopy: crate::canopy::CanopyTuning,
 }
 
 impl TerrainTuning {

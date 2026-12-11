@@ -55,6 +55,7 @@ v0.3, dated today, and commits nothing. -->
 - Trail cameras, one a region, bought at prep with Z or a click: photos of what is out today and near which landmark, the trophies first.
 - The bar's wall, opened at prep with X: a photo of every trophy you brought home, with the weapon that took it, and a frame waiting for each of the named three.
 - Buy tags at prep with the digits after your weapons' or a click. Pick the region at prep with a click. Open the journal with Enter during a hunt or 0 anywhere; the swamp waits while you read. Turn pages with the arrows, the wheel or 1 to 6.
+- Walk in under the edge of the trees, slowly: the leaves round you thin out so you can still see yourself, and a shot from under them flies out into the open.
 - The swamp looks like a swamp now: water with glints and ripples, lily pads and bright edges in the shallows, and grass, mud and the woods each with their own look.
 - Deer are tan and hogs slate grey, a gator in the water shows its eyes and a ripple, and the cottonmouth is a banded coil you can spot in the grass.
 - Dawn is cool and misty and dusk is a red-gold evening, so each part of the day looks its own.

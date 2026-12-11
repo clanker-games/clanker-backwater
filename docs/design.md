@@ -139,6 +139,7 @@ Maps are drawn by hand, because the way in is play: mud in, trail out.
 | Shallow water | ×1.5, as a splash | −15% | How gators hear |
 | Mud | ×0.5 | −40% | Quiet and slow, where the hunter muds up, and bad to flee through |
 | Boardwalk | ×1.4 | +10% | Fast and creaky |
+| Under the trees | ×1.0 | −50% | The woods' edge, slow at any gait; the leaves thin in a ring round the hunter so he still shows. Deeper woods are a wall |
 
 ### Conditions
 

@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod animals;
 pub mod camera;
+pub mod canopy;
 pub mod daytime;
 pub mod deer;
 pub mod gator;
@@ -774,6 +775,9 @@ impl Game for World {
         d.clear(self.tuning.bg_color);
         d.camera(self.camera);
         d.tiles(&self.map);
+        let (w, h) = Self::CANVAS_SIZE;
+        let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
+        canopy::draw(self, view, d);
         hunt::draw_launch(self, d);
         if self.phase == Phase::Prep {
             d.camera(Vec2::ZERO);
@@ -782,8 +786,6 @@ impl Game for World {
             journal::draw(self, d);
             return;
         }
-        let (w, h) = Self::CANVAS_SIZE;
-        let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
         terrain::draw_shine(&self.map, view, self.tick, d);
         tags::draw_warden(self, d);
         // Out of full day the world is under the lights (M6), and the noise,
@@ -795,11 +797,20 @@ impl Game for World {
         }
         animals::draw_shadows(self, d);
         hunter::draw_shadow(&self.hunter, d);
+        // Under the trees the hunter is drawn under the ring's crowns, and the
+        // animals over them, as they always are over the trees.
+        let under = canopy::ring(self).is_some();
+        if under {
+            hunter::draw(&self.hunter, &self.arms, d);
+            canopy::draw_ring(self, view, d);
+        }
         animals::draw(self, d);
         trophies::draw_bubbles(self, d);
         tools::draw(self, d);
         spear::draw(self, d);
-        hunter::draw(&self.hunter, &self.arms, d);
+        if !under {
+            hunter::draw(&self.hunter, &self.arms, d);
+        }
         if !lit {
             weapons::draw(&self.arms, self.tick, d);
         }
@@ -879,6 +890,7 @@ impl Game for World {
         if self.hunter.mud > steps(self.tuning.scent.mud_time) {
             return Err(format!("the hunter has {} steps of mud", self.hunter.mud));
         }
+        canopy::check(self)?;
         hunt::check(self)?;
         regions::check(self)?;
         spear::check(self)?;
