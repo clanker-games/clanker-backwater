@@ -164,6 +164,27 @@ mud = 0.3
 mud_time = 180.0
 mud_noise = 3.0
 
+[warden]
+# Offenses of a save that are only a warning: he takes the bodies poached and
+# lets the rest be sold. After them he takes the whole haul.
+warnings = 1
+# Seconds the word after a kill with no tag stays on the screen.
+notice_time = 3.0
+
+[journal]
+# Yards either side of what was seen that a ring is written with after one
+# sighting; after n sightings, this over n.
+margin = 10.0
+# Seconds a new entry shows on the screen.
+jot_time = 3.0
+
+# Granddaddy's own notes, there from the first page, in his hand.
+[journal.granddaddy]
+rabbit = ["goes_for_good"]
+deer = ["head_down", "goes_for_good"]
+hog = ["squares_up", "armored"]
+gator = ["hears_splash"]
+
 [camera]
 lead = 12.0
 follow = 0.12
@@ -194,6 +215,10 @@ aggression = 0.0
 hp = 3.0
 rep = 15
 cash = 30
+# Its tag, bought once at prep, and the reputation the Warden wants first. A
+# tag of 0 comes with the license.
+tag = 0
+tag_rep = 0
 telegraph = 0.0
 recover = 0.0
 stun = 0.0
@@ -232,6 +257,10 @@ aggression = 0.6
 hp = 6.0
 rep = 40
 cash = 50
+# Its tag, bought once at prep, and the reputation the Warden wants first. A
+# tag of 0 comes with the license.
+tag = 40
+tag_rep = 0
 telegraph = 0.5
 recover = 1.0
 stun = 2.5
@@ -274,6 +303,10 @@ aggression = 0.8
 hp = 15.0
 rep = 80
 cash = 150
+# Its tag, bought once at prep, and the reputation the Warden wants first. A
+# tag of 0 comes with the license.
+tag = 300
+tag_rep = 500
 telegraph = 0.6
 recover = 2.0
 stun = 0.0
@@ -315,6 +348,10 @@ aggression = 0.0
 hp = 1.0
 rep = 5
 cash = 10
+# Its tag, bought once at prep, and the reputation the Warden wants first. A
+# tag of 0 comes with the license.
+tag = 0
+tag_rep = 0
 telegraph = 0.0
 recover = 0.0
 stun = 0.0

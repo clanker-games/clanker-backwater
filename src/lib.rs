@@ -5,7 +5,10 @@
 //! the loadout of two, the boat launch, the haul, the return to the bank, death
 //! that loses the haul, a save, and the scoped rifle. M4 brings the wind and
 //! scent: a wind a hunt that carries the hunter's scent downwind, the grass toss
-//! that shows it, mudding up, the deer led by its nose, and the swamp rabbit.
+//! that shows it, mudding up, the deer led by its nose, and the swamp rabbit. M5
+//! gives cash its use and the swamp its law: tags bought at prep, the Warden at
+//! the launch who takes a poacher's haul, and granddaddy's journal, filled in by
+//! what the hunter sees the animals do.
 //!
 //! `World` holds the systems, a module each, and `step` and `draw` call them in a
 //! fixed order. The design speaks yards and seconds and so does `tuning.toml`; the
@@ -23,11 +26,13 @@ pub mod hog;
 pub mod hud;
 pub mod hunt;
 pub mod hunter;
+pub mod journal;
 pub mod noise;
 pub mod prep;
 pub mod rifle;
 pub mod scenarios;
 pub mod scent;
+pub mod tags;
 pub mod terrain;
 pub mod weapons;
 pub mod wind;
@@ -36,11 +41,13 @@ use animals::{Animal, Species, SpeciesTable};
 use camera::CameraTuning;
 use hunt::{Bank, HuntTuning, Phase, Take};
 use hunter::{Hunter, HunterTuning};
+use journal::{Jot, JournalTuning};
 use noise::{NoiseTuning, Noises};
 use prep::Prep;
 use rifle::RifleTuning;
 use scenarios::ClearingTuning;
 use scent::ScentTuning;
+use tags::{Verdict, WardenTuning};
 use terrain::TerrainTuning;
 use weapons::{Arms, Weapon, WeaponsTuning};
 use wind::{Wind, WindTuning};
@@ -85,6 +92,8 @@ pub struct Tuning {
     pub hunt: HuntTuning,
     pub wind: WindTuning,
     pub scent: ScentTuning,
+    pub warden: WardenTuning,
+    pub journal: JournalTuning,
     pub camera: CameraTuning,
     pub clearing: ClearingTuning,
     pub species: SpeciesTable,
@@ -226,6 +235,34 @@ pub enum Event {
     Tossed,
     /// Mud from the bank smeared on, to cut the scent.
     MuddedUp,
+    /// At prep, a species' tag bought, for `cost` dollars.
+    TagBought {
+        species: Species,
+        cost: u32,
+    },
+    /// An animal killed with no tag for its species.
+    Poached {
+        animal: u32,
+        species: Species,
+    },
+    /// The Warden at the launch, after a hunt that poached: a warning, which
+    /// takes only the bodies poached, or the whole haul taken. `seized` bodies
+    /// taken; `poached` kills with no tag.
+    Warden {
+        warned: bool,
+        poached: u32,
+        seized: u32,
+    },
+    /// The journal took a new entry, from something seen on the screen.
+    Wrote {
+        species: Species,
+        note: journal::Note,
+    },
+    /// The journal opened at a page, and closed.
+    JournalOpened {
+        page: u32,
+    },
+    JournalClosed,
 }
 
 /// The whole state of the game.
@@ -245,6 +282,16 @@ pub struct World {
     /// The bodies carried, and those the last return sold, for its screen.
     pub haul: Vec<Take>,
     pub ledger: Vec<Take>,
+    /// Kills with no tag this hunt, taken or not, with the step of each; at the
+    /// last return, the bodies the Warden took, and his word.
+    pub poached: Vec<(Species, u32)>,
+    pub seized: Vec<Take>,
+    pub verdict: Option<Verdict>,
+    /// The journal's page while it is open, and the page it opens at.
+    pub reading: Option<usize>,
+    pub page: usize,
+    /// Entries newly written, shown for a moment.
+    pub jots: Vec<Jot>,
     /// Bodies lost at the last death, and whether the death has been counted.
     pub lost: u32,
     pub mourned: bool,
@@ -319,6 +366,12 @@ impl World {
             bank,
             haul: Vec::new(),
             ledger: Vec::new(),
+            poached: Vec::new(),
+            seized: Vec::new(),
+            verdict: None,
+            reading: None,
+            page: 0,
+            jots: Vec::new(),
             lost: 0,
             mourned: false,
             launch,
@@ -430,6 +483,12 @@ impl Game for World {
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev_input);
+        // The open journal holds the world still: no step passes.
+        if journal::step(self, &pressed, events) {
+            self.prev_input = *input;
+            return;
+        }
+        let first = events.len();
         self.tick += 1;
         self.bursts.retain(|burst| !burst.finished(self.tick));
         self.noises.begin_step(&self.tuning.noise);
@@ -513,6 +572,7 @@ impl Game for World {
         }
         scenarios::refill(self, events);
         camera::follow(self);
+        journal::watch(self, first, events);
         self.prev_input = *input;
     }
 
@@ -524,8 +584,10 @@ impl Game for World {
         if self.phase == Phase::Prep {
             d.camera(Vec2::ZERO);
             prep::draw(self, d);
+            journal::draw(self, d);
             return;
         }
+        tags::draw_warden(self, d);
         noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
         animals::draw_shadows(self, d);
         hunter::draw_shadow(&self.hunter, d);
@@ -542,9 +604,11 @@ impl Game for World {
         d.camera(Vec2::ZERO);
         if self.phase == Phase::Home {
             hud::draw_home(self, d);
-            return;
+        } else {
+            hud::draw(self, d);
+            journal::draw_jots(self, d);
         }
-        hud::draw(self, d);
+        journal::draw(self, d);
     }
 
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {
@@ -599,6 +663,8 @@ impl Game for World {
             return Err(format!("the hunter has {} steps of mud", self.hunter.mud));
         }
         hunt::check(self)?;
+        tags::check(self)?;
+        journal::check(self)?;
         wind::check(self)?;
         animals::check(self)
     }
@@ -628,10 +694,14 @@ impl Game for World {
         }
     }
 
-    /// A save after a return home, which banks the haul, and after a death,
-    /// which counts it (design, "On Clanker Engine": saving at the launch).
+    /// A save after a return home, which banks the haul, after a death, which
+    /// counts it (design, "On Clanker Engine": saving at the launch), and after
+    /// a tag bought.
     fn saves(event: &Event) -> bool {
-        matches!(event, Event::Returned { .. } | Event::Died)
+        matches!(
+            event,
+            Event::Returned { .. } | Event::Died | Event::TagBought { .. }
+        )
     }
 
     fn save(&self) -> Option<Save> {

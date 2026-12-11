@@ -18,7 +18,7 @@
 
 use engine::prelude::*;
 
-use crate::animals::{self, Animal, Ctx, Sensed, SpeciesTuning, State};
+use crate::animals::{self, Animal, Ctx, Sensed, SpeciesTuning, State, Why};
 use crate::{Event, steps, yd};
 
 pub fn think(
@@ -37,27 +37,34 @@ pub fn think(
     let noise = ctx.noise;
     if s.react {
         animal.meet(ctx.hunter);
+        animal.because(Why::Sight, s);
         animals::flee_from(animal, s.hunter_pos, false, events);
     } else if s.noise >= noise.loud {
         if s.noise_by_hunter {
             animal.meet(ctx.hunter);
         }
+        animal.because(Why::Noise, s);
         animals::flee_from(animal, s.noise_pos, true, events);
     } else if s.noise >= noise.clear {
         if s.noise_by_hunter {
             animal.meet(ctx.hunter);
         }
+        animal.because(Why::Noise, s);
         animals::flee_from(animal, s.noise_pos, false, events);
     } else if s.scent >= ctx.scent.react {
         // The hunter's scent, full: it runs from where it comes, and its nose
         // starts again from the alert, so it runs again only if it smells more.
         animal.meet(ctx.hunter);
         animal.nose = ctx.scent.alert;
+        animal.because(Why::Scent, s);
         animals::flee_from(animal, s.scent_from, false, events);
     } else if s.aware {
         // It has seen the hunter: it stands and stares while the hunter is there.
         animal.meet(ctx.hunter);
         animal.target = s.hunter_pos;
+        if animal.state != State::Alert {
+            animal.because(Why::Sight, s);
+        }
         animal.begin(State::Alert, events);
         animal.sniffing = false;
         animal.timer = 0;
@@ -66,6 +73,9 @@ pub fn think(
         // Half a nose: head up into the wind, testing it.
         animal.meet(ctx.hunter);
         animal.target = s.scent_from;
+        if animal.state != State::Alert {
+            animal.because(Why::Scent, s);
+        }
         animal.begin(State::Alert, events);
         animal.sniffing = true;
         animal.timer = 0;
@@ -75,6 +85,9 @@ pub fn think(
             animal.meet(ctx.hunter);
         }
         animal.target = s.noise_pos;
+        if animal.state != State::Alert {
+            animal.because(Why::Noise, s);
+        }
         animal.begin(State::Alert, events);
         animal.sniffing = false;
         animal.timer = 0;

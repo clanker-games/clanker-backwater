@@ -31,11 +31,15 @@ v0.3, dated today, and commits nothing. -->
 - Press 3 to toss a pinch of grass and see exactly where the wind is going.
 - Stand on mud and press X to smear it on: your scent is far weaker for about three minutes, and water washes it off.
 - Swamp rabbits: small, quick to notice you and quick to bolt, and a bolting rabbit can spook a deer grazing nearby.
+- Your license covers deer and rabbits. A hog needs a $40 tag and a gator a $300 tag, and the gator's only once you have 500 reputation. Buy them once, at prep.
+- Kill something without its tag and the Warden will be waiting at the boat. The first time he lets you off with a warning and takes only what you poached; after that he takes your whole haul.
+- Your granddaddy's journal: a page for each animal, with a few of his notes in it already. Everything else you fill in by seeing it happen, and the distances get more exact the more often you see them.
 
 ## Interface
 
 - Health, stamina, the weapon in hand and its shells, and your reputation on screen. Aim with the mouse; swap weapons with 1, 2 or the wheel; Enter starts again after a death.
 - A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die.
 - The prep screen tells you the hunt's wind before you launch, and a timer under your stamina shows how long your mud lasts.
+- Buy tags at prep with 4 and 5 or a click. Open the journal with Enter during a hunt or 0 anywhere; the swamp waits while you read. Turn pages with the arrows, the wheel or 1 to 4.
 
 ## Fixes

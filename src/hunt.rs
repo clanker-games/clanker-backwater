@@ -9,12 +9,15 @@
 //! saves. Dying loses the haul carried and nothing else.
 //!
 //! What is kept between hunts and launches is the `Bank`, and it is the save.
-//! Reputation is never spent and never falls; cash is for M5's tags.
+//! Reputation is never spent and never falls; cash buys tags (M5, `tags.rs`).
+//! A hunt that killed with no tag meets the Warden at the launch, who takes
+//! the bodies poached, or the whole haul once his warnings are used up.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::animals::{Species, State};
+use crate::journal::Journal;
 use crate::noise::NoiseKind;
 use crate::weapons::Weapon;
 use crate::{Event, World, steps, yd};
@@ -55,6 +58,9 @@ pub struct Take {
     /// The loudest weapon of its encounter, and whether it cost the hunter no harm.
     pub weapon: Weapon,
     pub clean: bool,
+    /// Killed with no tag (M5).
+    #[serde(default)]
+    pub poached: bool,
 }
 
 /// What the hunter keeps between hunts and between launches of the game: the
@@ -70,6 +76,18 @@ pub struct Bank {
     pub deaths: u32,
     /// The last loadout picked, which prep offers again.
     pub loadout: [Weapon; 2],
+    /// Tags bought (M5), in the species' order.
+    #[serde(default)]
+    pub tags: Vec<Species>,
+    /// The Warden's warnings given, and hauls he took whole.
+    #[serde(default)]
+    pub warnings: u32,
+    #[serde(default)]
+    pub seizures: u32,
+    /// Granddaddy's almanac, as far as the hunter has filled it in. It is
+    /// never taken.
+    #[serde(default)]
+    pub journal: Journal,
 }
 
 impl Bank {
@@ -81,6 +99,10 @@ impl Bank {
             hunts: 0,
             deaths: 0,
             loadout: tuning.loadout,
+            tags: Vec::new(),
+            warnings: 0,
+            seizures: 0,
+            journal: Journal::default(),
         }
     }
 
@@ -205,6 +227,7 @@ fn take(world: &mut World, index: usize, events: &mut Vec<Event>) {
         cash,
         weapon: kill.weapon,
         clean: kill.clean,
+        poached: kill.poached,
     });
     let pos = world.hunter.pos();
     world
@@ -218,10 +241,22 @@ fn take(world: &mut World, index: usize, events: &mut Vec<Event>) {
     });
 }
 
-/// Home at the launch: the haul sold and banked, its kills counted, the hunt
-/// over, and a save.
+/// Home at the launch: the Warden's word if the hunt poached, the haul he
+/// leaves sold and banked, its kills counted, the hunt over, and a save.
 pub fn go_home(world: &mut World, events: &mut Vec<Event>) {
-    let haul = std::mem::take(&mut world.haul);
+    let carried = std::mem::take(&mut world.haul);
+    let poached = world.poached.len() as u32;
+    let (haul, seized, verdict) =
+        crate::tags::judge(&mut world.bank, &world.tuning.warden, carried, poached);
+    if let Some(verdict) = &verdict {
+        events.push(Event::Warden {
+            warned: matches!(verdict, crate::tags::Verdict::Warned { .. }),
+            poached,
+            seized: seized.len() as u32,
+        });
+    }
+    world.seized = seized;
+    world.verdict = verdict;
     let rep: u32 = haul.iter().map(|take| take.rep).sum();
     let cash: u32 = haul.iter().map(|take| take.cash).sum();
     let bank = &mut world.bank;

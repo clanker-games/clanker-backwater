@@ -74,6 +74,10 @@ pub struct SpeciesTuning {
     pub rep: u32,
     /// Dollars its meat and hide fetch at the launch.
     pub cash: u32,
+    /// Dollars its tag costs, bought once at prep, and the reputation the
+    /// Warden wants first (M5). A tag of 0 comes with the license.
+    pub tag: u32,
+    pub tag_rep: u32,
     /// How long its move is shown before it starts, and how long it is open
     /// after; a stun is the recover after a charge into something solid.
     pub telegraph: f32,
@@ -171,6 +175,32 @@ impl State {
     }
 }
 
+/// Why an animal last changed what it was doing, for the journal (M5) to
+/// say what it was seen to do and from how far.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    #[default]
+    Nothing,
+    /// The hunter inside a ring.
+    Sight,
+    Noise,
+    Scent,
+    /// A blow or a shot that landed.
+    Harm,
+}
+
+/// What it noticed: why, the hunter's yards then, the noise's kind and maker,
+/// and whether its rings were at their full size (its head up).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Notice {
+    pub why: Why,
+    pub yards: f32,
+    pub kind: Option<NoiseKind>,
+    pub by: Option<u32>,
+    pub full: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Animal {
     pub id: u32,
@@ -219,6 +249,11 @@ pub struct Animal {
     pub nose: f32,
     /// On alert, or going to look, by scent: its nose up, into the wind.
     pub sniffing: bool,
+    /// Why it last changed state (M5's journal reads it).
+    pub notice: Notice,
+    /// The part of its last blow that landed: under 1 on armor, over 1 on an
+    /// open flank.
+    pub struck: f32,
 }
 
 /// A kill: the reputation it earned, by the loudest weapon of its encounter,
@@ -229,6 +264,8 @@ pub struct Kill {
     pub rep: u32,
     pub weapon: Weapon,
     pub clean: bool,
+    /// Killed with no tag for its species: poaching (M5, `tags.rs`).
+    pub poached: bool,
 }
 
 impl Animal {
@@ -261,6 +298,8 @@ impl Animal {
             kill: None,
             nose: 0.0,
             sniffing: false,
+            notice: Notice::default(),
+            struck: 1.0,
         }
     }
 
@@ -305,6 +344,21 @@ impl Animal {
             self.encounter = true;
             self.hurts_at = hunter.hurts;
         }
+    }
+
+    /// Notes why it is about to change state, from what it senses.
+    pub fn because(&mut self, why: Why, s: &Sensed) {
+        self.notice = Notice {
+            why,
+            yards: s.distance,
+            kind: if why == Why::Noise {
+                s.noise_kind
+            } else {
+                None
+            },
+            by: if why == Why::Noise { s.noise_by } else { None },
+            full: s.full,
+        };
     }
 
     /// Turns toward an angle at most `rate` radians this step.
@@ -356,6 +410,10 @@ pub struct Sensed {
     pub noise_pos: Vec2,
     pub noise_by_hunter: bool,
     pub noise_kind: Option<NoiseKind>,
+    /// The animal that made it, if one did.
+    pub noise_by: Option<u32>,
+    /// Whether its rings are at their full size: its head is up.
+    pub full: bool,
     /// Its awareness by scent, and where it takes the scent to come from.
     pub scent: f32,
     pub scent_from: Vec2,
@@ -384,6 +442,8 @@ pub fn sense(animal: &Animal, row: &SpeciesTuning, ctx: &Ctx) -> Sensed {
         noise_pos: animal.pos,
         noise_by_hunter: false,
         noise_kind: None,
+        noise_by: None,
+        full: scale >= 1.0,
         scent: animal.nose,
         scent_from: crate::scent::source(
             animal.pos,
@@ -413,6 +473,7 @@ pub fn sense(animal: &Animal, row: &SpeciesTuning, ctx: &Ctx) -> Sensed {
             sensed.noise_pos = heard.pos;
             sensed.noise_by_hunter = heard.by_hunter;
             sensed.noise_kind = Some(heard.kind);
+            sensed.noise_by = heard.by_animal;
         }
     }
     sensed
@@ -656,10 +717,20 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
         .of(world.animals[index].species)
         .clone();
     let clean_bonus = world.tuning.weapons.clean_bonus;
+    let species = world.animals[index].species;
+    let tagged = crate::tags::tagged(&world.bank, &world.tuning.species, species);
     let animal = &mut world.animals[index];
     if !animal.alive() {
         return;
     }
+    // What part of the blow its armor or its open flank made, as the journal
+    // sees it; a blow on an animal that never knew lands whole.
+    animal.struck = if animal.state.unaware() {
+        1.0
+    } else {
+        armor(animal, &row, hunter_pos)
+    };
+    animal.notice.why = Why::Harm;
     if !animal.encounter {
         animal.encounter = true;
         animal.hurts_at = hurts;
@@ -684,12 +755,12 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
             rep *= clean_bonus;
         }
         let rep = rep.round() as u32;
-        let species = animal.species;
         let id = animal.id;
         animal.kill = Some(Kill {
             rep,
             weapon: loudest,
             clean,
+            poached: !tagged,
         });
         events.push(Event::Killed {
             animal: id,
@@ -698,6 +769,9 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
             weapon: loudest,
             clean,
         });
+        if !tagged {
+            crate::tags::poached(world, id, species, events);
+        }
         return;
     }
     match animal.species {

@@ -20,7 +20,7 @@
 
 use engine::prelude::*;
 
-use crate::animals::{self, Animal, Ctx, DUST, Sensed, SpeciesTuning, State};
+use crate::animals::{self, Animal, Ctx, DUST, Sensed, SpeciesTuning, State, Why};
 use crate::hunter::RADIUS;
 use crate::{Event, steps, yd};
 
@@ -43,9 +43,11 @@ pub fn think(
                     calm(animal, ctx, events);
                 } else if s.react && bold {
                     animal.target = s.hunter_pos;
+                    animal.because(Why::Sight, s);
                     animal.begin(State::SquareUp, events);
                 } else if s.aware {
                     animal.target = s.hunter_pos;
+                    animal.because(Why::Sight, s);
                     animal.begin(State::Alert, events);
                 } else {
                     animal.begin(State::Investigate, events);
@@ -66,6 +68,7 @@ pub fn think(
     let noise = ctx.noise;
     if s.attack || s.react {
         animal.meet(ctx.hunter);
+        animal.because(Why::Sight, s);
         if bold {
             animal.target = s.hunter_pos;
             animal.begin(State::SquareUp, events);
@@ -77,6 +80,7 @@ pub fn think(
             animal.meet(ctx.hunter);
         }
         let loud = s.noise >= noise.loud;
+        animal.because(Why::Noise, s);
         if bold {
             animal.target = s.noise_pos;
             animal.hurried = animal.hurried || loud;
@@ -90,6 +94,9 @@ pub fn think(
     {
         // A full nose: up the wind to find what it smells, or away if timid.
         animal.meet(ctx.hunter);
+        if animal.state != State::Investigate {
+            animal.because(Why::Scent, s);
+        }
         if bold {
             animal.target = s.scent_from;
             if animal.state != State::Investigate {
@@ -116,6 +123,7 @@ pub fn think(
                 }
             }
             _ => {
+                animal.because(Why::Sight, s);
                 animal.begin(State::Alert, events);
             }
         }
@@ -123,6 +131,9 @@ pub fn think(
         // Half a nose: still, nose up into the wind.
         animal.meet(ctx.hunter);
         animal.target = s.scent_from;
+        if animal.state != State::Alert {
+            animal.because(Why::Scent, s);
+        }
         animal.begin(State::Alert, events);
         animal.sniffing = true;
         animal.timer = 0;
@@ -132,6 +143,7 @@ pub fn think(
             animal.meet(ctx.hunter);
         }
         animal.target = s.noise_pos;
+        animal.because(Why::Noise, s);
         animal.begin(State::Alert, events);
     } else if animal.state == State::Alert {
         animal.face(animal.target, row.turn);

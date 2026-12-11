@@ -1,6 +1,7 @@
 //! The screen over the clearing: health, stamina, the weapon in hand and its
 //! shells or its bolt, the bank and the haul, what `b` would do, the way back to
-//! the boat, and the word after a death; and the screen back at the launch.
+//! the boat, the species with no tag and the word after a poaching (M5), and
+//! the word after a death; and the screen back at the launch, with the Warden's.
 //! Drawn with the camera at zero, in the canvas's own pixels, at text scale 2 so
 //! it reads at 640×360 as plain text does at 320×180.
 
@@ -113,12 +114,22 @@ pub fn draw(world: &World, d: &mut DrawList) {
     say(d, vec2(right(&rep), 12.0), &rep, YELLOW, "rep");
     let cash = format!("${}", world.bank.cash);
     say(d, vec2(right(&cash), 32.0), &cash, CREAM, "cash");
+    let untagged = crate::tags::untagged(&world.bank, &tuning.species);
+    if !untagged.is_empty() {
+        let names: Vec<String> = untagged
+            .iter()
+            .map(|species| species.name().to_uppercase())
+            .collect();
+        let line = format!("NO TAG {}", names.join(" "));
+        let x = w as f32 - 12.0 - line.len() as f32 * 8.0;
+        say_small(d, vec2(x, 52.0), &line, RED, "no_tag");
+    }
     if !world.haul.is_empty() {
         let rep: u32 = world.haul.iter().map(|take| take.rep).sum();
         let cash: u32 = world.haul.iter().map(|take| take.cash).sum();
         let line = format!("HAUL +{rep} ${cash}");
-        say(d, vec2(right(&line), 58.0), &line, CREAM, "haul");
-        let mut y = 78.0;
+        say(d, vec2(right(&line), 66.0), &line, CREAM, "haul");
+        let mut y = 86.0;
         for species in Species::ALL {
             let count = world
                 .haul
@@ -128,7 +139,16 @@ pub fn draw(world: &World, d: &mut DrawList) {
             if count == 0 {
                 continue;
             }
-            let line = format!("{} {}", species.name().to_uppercase(), count);
+            let poached = world
+                .haul
+                .iter()
+                .filter(|take| take.species == species && take.poached)
+                .count();
+            let line = if poached > 0 {
+                format!("{} {} NO TAG", species.name().to_uppercase(), count)
+            } else {
+                format!("{} {}", species.name().to_uppercase(), count)
+            };
             let x = w as f32 - 12.0 - line.len() as f32 * 8.0;
             say_small(d, vec2(x, y), &line, CREAM, "haul");
             y += 12.0;
@@ -156,6 +176,24 @@ pub fn draw(world: &World, d: &mut DrawList) {
         );
     }
     draw_way_home(world, d);
+
+    // The word after a kill with no tag, for a moment.
+    if let Some((species, tick)) = world.poached.last() {
+        let shown = world.tick.saturating_sub(*tick) < crate::steps(tuning.warden.notice_time);
+        if shown && !hunter.dead {
+            let line = format!(
+                "NO {} TAG. THE WARDEN WILL KNOW.",
+                species.name().to_uppercase()
+            );
+            say(
+                d,
+                vec2(centered(line.len(), 16.0), 100.0),
+                &line,
+                RED,
+                "poached",
+            );
+        }
+    }
 
     if hunter.dead {
         let (w, h) = (w as f32, h as f32);
@@ -246,8 +284,25 @@ pub fn draw_home(world: &World, d: &mut DrawList) {
         CREAM,
         "home",
     );
+    if let Some(verdict) = &world.verdict {
+        let line = match verdict {
+            crate::tags::Verdict::Warned { .. } => {
+                "THE WARDEN WAS WAITING. A WARNING THIS ONCE: HE TOOK WHAT YOU POACHED."
+            }
+            crate::tags::Verdict::Seized { .. } => {
+                "THE WARDEN WAS WAITING. YOU POACHED, AND HE TOOK THE WHOLE HAUL."
+            }
+        };
+        say_small(
+            d,
+            vec2(centered(line.len(), 8.0), 52.0),
+            line,
+            RED,
+            "warden",
+        );
+    }
     let mut y = 70.0;
-    if world.ledger.is_empty() {
+    if world.ledger.is_empty() && world.seized.is_empty() {
         let line = "NOTHING CARRIED HOME THIS TIME";
         say_small(d, vec2(centered(line.len(), 8.0), y), line, GREY, "ledger");
         y += 16.0;
@@ -271,8 +326,20 @@ pub fn draw_home(world: &World, d: &mut DrawList) {
         );
         y += 14.0;
     }
-    if world.ledger.len() > shown {
-        let line = format!("AND {} MORE", world.ledger.len() - shown);
+    let room = shown.saturating_sub(world.ledger.len().min(shown));
+    for take in world.seized.iter().take(room) {
+        let line = format!(
+            "{:<6} {:<8} {:<6} TAKEN BY THE WARDEN",
+            take.species.name().to_uppercase(),
+            take.weapon.name(),
+            if take.poached { "NO TAG" } else { "" },
+        );
+        say_small(d, vec2(centered(line.len(), 8.0), y), &line, GREY, "seized");
+        y += 14.0;
+    }
+    let listed = world.ledger.len() + world.seized.len();
+    if listed > shown {
+        let line = format!("AND {} MORE", listed - shown);
         say_small(
             d,
             vec2(centered(line.len(), 8.0), y),

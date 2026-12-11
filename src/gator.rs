@@ -22,7 +22,7 @@
 
 use engine::prelude::*;
 
-use crate::animals::{self, Animal, Ctx, Sensed, SpeciesTuning, State, wrap};
+use crate::animals::{self, Animal, Ctx, Sensed, SpeciesTuning, State, Why, wrap};
 use crate::hunter::RADIUS;
 use crate::noise::NoiseKind;
 use crate::terrain::{self, Ground};
@@ -60,6 +60,7 @@ pub fn think(
             if animal.timer >= animal.until {
                 if s.aware {
                     animal.target = s.hunter_pos;
+                    animal.because(Why::Sight, s);
                     animal.begin(State::Alert, events);
                 } else {
                     calm(animal, row, ctx, events);
@@ -90,16 +91,21 @@ fn ambush(
     if s.attack {
         animal.meet(ctx.hunter);
         animal.target = s.hunter_pos;
+        animal.because(Why::Sight, s);
         animal.still = 0;
         animal.begin(State::SquareUp, events);
     } else if s.react {
         animal.meet(ctx.hunter);
         animal.target = s.hunter_pos;
+        if animal.state != State::Investigate {
+            animal.because(Why::Sight, s);
+        }
         animal.still = 0;
         animal.begin(State::Investigate, events);
         stalk(animal, row, ctx);
     } else if shot {
         // It holds: still where it is, waiting for what comes near.
+        animal.because(Why::Noise, s);
         animal.still = steps(row.calm);
     } else if s.noise >= noise.clear {
         if s.noise_by_hunter {
@@ -107,6 +113,9 @@ fn ambush(
         }
         animal.target = s.noise_pos;
         animal.still = 0;
+        if animal.state != State::Alert {
+            animal.because(Why::Noise, s);
+        }
         animal.begin(State::Alert, events);
         animal.timer = 0;
         animal.face(animal.target, row.turn);
@@ -114,6 +123,9 @@ fn ambush(
         animal.meet(ctx.hunter);
         animal.target = s.hunter_pos;
         animal.still = 0;
+        if animal.state != State::Alert {
+            animal.because(Why::Sight, s);
+        }
         animal.begin(State::Alert, events);
         animal.timer = 0;
         animal.face(animal.target, row.turn);

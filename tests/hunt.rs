@@ -67,6 +67,7 @@ fn take(world: &World, species: Species, rep: u32) -> Take {
         cash: world.tuning.species.of(species).cash,
         weapon: Weapon::Knife,
         clean: true,
+        poached: false,
     }
 }
 
