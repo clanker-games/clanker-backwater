@@ -1,8 +1,9 @@
 //! The animals' shared body: the species' rows, the one state machine, the
 //! senses, moving, harm, and drawing (design, "Animals" and "Senses").
 //!
-//! Every decision comes from two channels in M1, distance and noise; scent comes
-//! with M4. Each species has three rings round itself, in yards: inside `aware`
+//! Every decision comes from two channels so far, distance and noise; scent
+//! comes with M4. A splash is heard with the `splash` hearing of an animal in or
+//! near the water, its `hearing` elsewhere. Each species has three rings round itself, in yards: inside `aware`
 //! it goes on alert and knows where the hunter is, inside `react` it commits, to
 //! flee or to charge by its kind, and inside `attack` its own move is on. A deer
 //! grazing with its head down sees by its rings times `head_down_rings`, so a
@@ -10,32 +11,37 @@
 //!
 //! The states are one machine for all: grazing (unaware), alert, flight,
 //! investigating, squaring up (the warning before a charge), the charge, the
-//! recover after it, and dead. What each species does in them is in `deer.rs`
-//! and `hog.rs`; this file holds what they share.
+//! recover after it, the gator's death roll, and dead. What each species does in
+//! them is in `deer.rs`, `hog.rs` and `gator.rs`; this file holds what they
+//! share. Every animal at a run, in flight, charging or hurrying to a noise, is
+//! a noise by its `stampede`, a splash in the water.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::hunter::{Hunter, HunterTuning};
 use crate::noise::{self, NoiseKind, NoiseTuning, Noises};
+use crate::terrain::{self, TerrainTuning};
 use crate::weapons::Weapon;
-use crate::{Event, World, deer, hog, steps, yd};
+use crate::{Event, World, deer, gator, hog, steps, yd};
 
-/// The species of M1.
+/// The species so far.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Species {
     Deer,
     Hog,
+    Gator,
 }
 
 impl Species {
-    pub const ALL: [Species; 2] = [Species::Deer, Species::Hog];
+    pub const ALL: [Species; 3] = [Species::Deer, Species::Hog, Species::Gator];
 
     pub fn name(self) -> &'static str {
         match self {
             Species::Deer => "deer",
             Species::Hog => "hog",
+            Species::Gator => "gator",
         }
     }
 }
@@ -46,6 +52,8 @@ impl Species {
 #[serde(deny_unknown_fields)]
 pub struct SpeciesTuning {
     pub hearing: f32,
+    /// Its hearing of a splash while it is in or near the water.
+    pub splash: f32,
     pub aware: f32,
     pub react: f32,
     pub attack: f32,
@@ -88,6 +96,15 @@ pub struct SpeciesTuning {
     pub squeal: f32,
     /// Harm taken from in front, as a part: the hog is armored head on.
     pub armor_front: f32,
+    /// Harm taken in the side while it recovers, as a part: the gator's weak
+    /// spot is its flank, open after its lunge.
+    pub flank: f32,
+    /// Yards from the water it goes up the bank, at most: the gator's. A land
+    /// animal has 0 and never enters the deep water.
+    pub land_reach: f32,
+    /// Seconds a bite holds the hunter in the death roll before its second
+    /// bite: the gator's.
+    pub hold: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -95,6 +112,7 @@ pub struct SpeciesTuning {
 pub struct SpeciesTable {
     pub deer: SpeciesTuning,
     pub hog: SpeciesTuning,
+    pub gator: SpeciesTuning,
     /// Seconds a body stays in the clearing.
     pub body_time: f32,
 }
@@ -104,6 +122,7 @@ impl SpeciesTable {
         match species {
             Species::Deer => &self.deer,
             Species::Hog => &self.hog,
+            Species::Gator => &self.gator,
         }
     }
 }
@@ -124,6 +143,9 @@ pub enum State {
     Charge,
     /// After its move: still, and open.
     Recover,
+    /// The gator's: the hunter in its jaws, it rolls, and bites again at the end
+    /// unless the hunter rolls free.
+    DeathRoll,
     Dead,
 }
 
@@ -172,6 +194,10 @@ pub struct Animal {
     /// The loudest weapon fired in the encounter.
     pub loudest: Option<Weapon>,
     pub stampede_in: u32,
+    /// Where it lives: the gator's place in the pond, where it goes back to.
+    pub home: Vec2,
+    /// Steps it keeps still, holding as the gator does at a shot.
+    pub still: u32,
 }
 
 impl Animal {
@@ -199,6 +225,8 @@ impl Animal {
             hurts_at: 0,
             loudest: None,
             stampede_in: 0,
+            home: pos,
+            still: 0,
         }
     }
 
@@ -292,10 +320,12 @@ pub struct Sensed {
     pub noise: f32,
     pub noise_pos: Vec2,
     pub noise_by_hunter: bool,
+    pub noise_kind: Option<NoiseKind>,
 }
 
 /// The two channels, distance and noise, for one animal.
-pub fn sense(animal: &Animal, row: &SpeciesTuning, hunter: &Hunter, noises: &Noises) -> Sensed {
+pub fn sense(animal: &Animal, row: &SpeciesTuning, ctx: &Ctx) -> Sensed {
+    let hunter = &*ctx.hunter;
     let hunter_pos = hunter.pos();
     let distance = animal.pos.distance(hunter_pos) / yd(1.0);
     let scale = if animal.state == State::Graze && animal.head_down {
@@ -314,8 +344,10 @@ pub fn sense(animal: &Animal, row: &SpeciesTuning, hunter: &Hunter, noises: &Noi
         noise: 0.0,
         noise_pos: animal.pos,
         noise_by_hunter: false,
+        noise_kind: None,
     };
-    for heard in &noises.list {
+    let by_water = terrain::near_water(ctx.map, animal.pos, ctx.terrain.near_water);
+    for heard in &ctx.noises.list {
         if heard.by_animal == Some(animal.id) {
             continue;
         }
@@ -323,11 +355,17 @@ pub fn sense(animal: &Animal, row: &SpeciesTuning, hunter: &Hunter, noises: &Noi
         if animal.state == State::Flee && heard.kind == NoiseKind::Stampede {
             continue;
         }
-        let strength = noise::heard(heard, animal.pos, row.hearing);
+        let hearing = if heard.kind == NoiseKind::Splash && by_water {
+            row.splash
+        } else {
+            row.hearing
+        };
+        let strength = noise::heard(heard, animal.pos, hearing);
         if strength > sensed.noise {
             sensed.noise = strength;
             sensed.noise_pos = heard.pos;
             sensed.noise_by_hunter = heard.by_hunter;
+            sensed.noise_kind = Some(heard.kind);
         }
     }
     sensed
@@ -341,13 +379,14 @@ pub struct Ctx<'a> {
     pub area: Rect,
     pub noises: &'a mut Noises,
     pub noise: &'a NoiseTuning,
+    pub terrain: &'a TerrainTuning,
     pub rng: &'a mut Rng,
     pub bursts: &'a mut Vec<Burst>,
     pub tick: u32,
 }
 
-/// Whether an animal may stand at `point`: never in the pond, never off the map
-/// unless it is leaving, and in the woods only if `woods` allows.
+/// Whether a land animal may stand at `point`: never in the deep water, never
+/// off the map unless it is leaving, and in the woods only if `woods` allows.
 pub fn passable(ctx: &Ctx, point: Vec2, woods: bool, leaving: bool) -> bool {
     if !ctx.area.contains(point) {
         return leaving;
@@ -359,10 +398,26 @@ pub fn passable(ctx: &Ctx, point: Vec2, woods: bool, leaving: bool) -> bool {
     }
 }
 
-/// Moves an animal along `dir` at `speed` yards a second, turning it that way.
-/// It goes round what stops it by trying a little to either side; true if it
-/// could not move at all.
+/// Moves a land animal along `dir` at `speed` yards a second, times the
+/// ground's speed where it stands, turning it that way. It goes round what stops
+/// it by trying a little to either side; true if it could not move at all.
 pub fn go(animal: &mut Animal, dir: Vec2, speed: f32, turn: f32, ctx: &Ctx, woods: bool) -> bool {
+    let speed = speed * ctx.terrain.speed_at(ctx.map, animal.pos);
+    let leaving = animal.leaving;
+    go_by(animal, dir, speed, turn, ctx, |ctx, point| {
+        passable(ctx, point, woods, leaving)
+    })
+}
+
+/// The same with the ground it may stand on given, and the speed as it is.
+pub fn go_by(
+    animal: &mut Animal,
+    dir: Vec2,
+    speed: f32,
+    turn: f32,
+    ctx: &Ctx,
+    ok: impl Fn(&Ctx, Vec2) -> bool,
+) -> bool {
     if dir.length() < 0.001 {
         return false;
     }
@@ -370,7 +425,7 @@ pub fn go(animal: &mut Animal, dir: Vec2, speed: f32, turn: f32, ctx: &Ctx, wood
     for tries in [0.0f32, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3] {
         let way = Vec2::from_angle(base + tries);
         let next = animal.pos + way * yd(speed) * DT;
-        if passable(ctx, next, woods, animal.leaving) {
+        if ok(ctx, next) {
             animal.pos = next;
             animal.turn_to(way.angle(), turn);
             return false;
@@ -468,6 +523,7 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         area,
         noises,
         noise: &tuning.noise,
+        terrain: &tuning.terrain,
         rng,
         bursts,
         tick: *tick,
@@ -478,11 +534,13 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
             animal.timer += 1;
             continue;
         }
-        let sensed = sense(animal, row, ctx.hunter, ctx.noises);
+        let sensed = sense(animal, row, &ctx);
         match animal.species {
             Species::Deer => deer::think(animal, &sensed, row, &mut ctx, events),
             Species::Hog => hog::think(animal, &sensed, row, &mut ctx, events),
+            Species::Gator => gator::think(animal, &sensed, row, &mut ctx, events),
         }
+        run_noise(animal, row, &mut ctx);
     }
     let body_time = steps(tuning.species.body_time);
     animals.retain(|animal| {
@@ -495,6 +553,33 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         }
         true
     });
+}
+
+/// The noise of an animal at a run, once every `stampede_every`: in flight,
+/// charging, or hurrying to a noise. On water it is a splash.
+fn run_noise(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
+    let running = match animal.state {
+        State::Flee | State::Charge => true,
+        State::Investigate => animal.hurried,
+        _ => false,
+    };
+    if !running || row.stampede <= 0.0 {
+        animal.stampede_in = 0;
+        return;
+    }
+    if animal.stampede_in > 0 {
+        animal.stampede_in -= 1;
+        return;
+    }
+    let (loudness, kind) = terrain::noise_at(
+        ctx.map,
+        ctx.terrain,
+        animal.pos,
+        row.stampede,
+        NoiseKind::Stampede,
+    );
+    ctx.noises.animal(animal.id, animal.pos, loudness, kind);
+    animal.stampede_in = steps(row.stampede_every);
 }
 
 /// Harm to the animal at `index`, from the hunter's `weapon`: its encounter, its
@@ -568,10 +653,19 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
             }
             world.noises.animal(id, pos, row.squeal, NoiseKind::Squeal);
         }
+        Species::Gator => {
+            // It holds its ground and turns on what hurt it.
+            if matches!(animal.state, State::Graze | State::Alert) {
+                animal.target = hunter_pos;
+                animal.still = 0;
+                animal.begin(State::Alert, events);
+            }
+        }
     }
 }
 
-/// The part of a blow that lands: an armored front takes less.
+/// The part of a blow that lands: an armored front takes less, and a flank
+/// open while the animal recovers takes `flank` times as much.
 pub fn armor(animal: &Animal, row: &SpeciesTuning, from: Vec2) -> f32 {
     let to = from - animal.pos;
     if to.length() < 0.001 {
@@ -580,6 +674,8 @@ pub fn armor(animal: &Animal, row: &SpeciesTuning, from: Vec2) -> f32 {
     let front = to.normalized().dot(animal.facing());
     if front > std::f32::consts::FRAC_1_SQRT_2 {
         row.armor_front
+    } else if animal.state == State::Recover && front.abs() <= std::f32::consts::FRAC_1_SQRT_2 {
+        row.flank
     } else {
         1.0
     }
@@ -599,11 +695,16 @@ fn frame(animal: &Animal) -> u32 {
             State::SquareUp | State::Charge => 1,
             _ => 0,
         },
+        Species::Gator => gator::frame(animal),
     }
 }
 
 pub fn draw_shadows(world: &World, d: &mut DrawList) {
     for animal in &world.animals {
+        // A gator under the water casts none.
+        if animal.species == Species::Gator && animal.head_down {
+            continue;
+        }
         d.sprite(animal.species.name(), animal.pos + vec2(2.0, 3.0))
             .frame(frame(animal))
             .rotate(animal.heading)

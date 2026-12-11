@@ -5,6 +5,7 @@ mod common;
 
 use backwater::hunter::Gait;
 use backwater::noise::NoiseKind;
+use backwater::terrain::Ground;
 use backwater::{Event, steps, yd};
 use common::*;
 use engine::prelude::*;
@@ -57,18 +58,23 @@ fn each_gait_makes_its_noise_once_a_stride() {
         let mut heard = Vec::new();
         for _ in 0..90 {
             step(&mut world, input);
+            // The ground under a step changes its loudness: the trail east of
+            // the start is quieter (tests/terrain.rs).
             heard.extend(
                 world
                     .noises
                     .list
                     .iter()
                     .filter(|n| n.kind == NoiseKind::Step)
-                    .map(|n| n.loudness),
+                    .map(|n| {
+                        let ground = Ground::at(&world.map, n.pos);
+                        n.loudness / world.tuning.terrain.of(ground).noise
+                    }),
             );
         }
         assert!(heard.len() >= 2, "{loudness}: {heard:?}");
         assert!(
-            heard.iter().all(|&l| l == loudness),
+            heard.iter().all(|&l| (l - loudness).abs() < 0.001),
             "{loudness}: {heard:?}"
         );
     }

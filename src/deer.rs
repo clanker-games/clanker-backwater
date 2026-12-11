@@ -1,7 +1,8 @@
 //! What is the deer's own: a plant eater. It grazes with its head down and
 //! looks up now and then, goes on alert at what it notices, and runs from what
 //! comes close or sounds close. A deer in flight is a stampede: a noise that
-//! puts the rest of the herd to flight, and that a hog hears.
+//! puts the rest of the herd to flight, and that a hog hears; through the
+//! shallows it is a splash, which a gator hears.
 //!
 //! | Stimulus | The deer |
 //! |---|---|
@@ -12,7 +13,6 @@
 use engine::prelude::*;
 
 use crate::animals::{self, Animal, Ctx, Sensed, SpeciesTuning, State};
-use crate::noise::NoiseKind;
 use crate::{Event, steps, yd};
 
 pub fn think(
@@ -122,7 +122,7 @@ pub fn graze(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx) {
 }
 
 /// Running: from the hunter while it is close, from what it heard for a while,
-/// and away for good after a shot. Its running is a noise.
+/// and away for good after a shot. Its running is a noise (`animals.rs`).
 fn flee(animal: &mut Animal, s: &Sensed, row: &SpeciesTuning, ctx: &mut Ctx) {
     if s.react {
         animal.target = s.hunter_pos;
@@ -131,13 +131,6 @@ fn flee(animal: &mut Animal, s: &Sensed, row: &SpeciesTuning, ctx: &mut Ctx) {
     if s.noise >= ctx.noise.loud {
         animal.leaving = true;
         animal.target = s.noise_pos;
-    }
-    if animal.stampede_in == 0 {
-        ctx.noises
-            .animal(animal.id, animal.pos, row.stampede, NoiseKind::Stampede);
-        animal.stampede_in = steps(row.stampede_every);
-    } else {
-        animal.stampede_in -= 1;
     }
     animals::flee_step(animal, row, ctx);
     if !animal.leaving && animal.timer >= steps(row.flee_time) {

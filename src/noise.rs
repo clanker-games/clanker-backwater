@@ -11,7 +11,8 @@
 //! The noises of a step are heard in that step, in the order they were made. A
 //! noise an animal makes, the stampede of a herd in flight or a squeal, is heard
 //! from the next step. Each noise is drawn as a ring that spreads to its
-//! loudness and fades.
+//! loudness and fades. The ground a step, a roll or a run is made on changes
+//! its loudness, and on water makes it a splash (`terrain.rs`).
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,9 @@ pub enum NoiseKind {
     Knife,
     Stampede,
     Squeal,
+    /// A step, a roll or a run in the water (M2): louder, and heard with the
+    /// `splash` hearing of anything in or near the water.
+    Splash,
 }
 
 /// One noise, made this step or the last.
@@ -153,6 +157,7 @@ fn ring_color(kind: NoiseKind) -> Color {
         NoiseKind::Shot => Color::hex(0xf2efe0),
         NoiseKind::Stampede => Color::hex(0xa08257),
         NoiseKind::Squeal => Color::hex(0xd4594a),
+        NoiseKind::Splash => Color::hex(0x5289b0),
     }
 }
 

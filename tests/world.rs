@@ -7,7 +7,9 @@ mod common;
 
 use std::path::Path;
 
+use backwater::animals::Species;
 use backwater::scenarios::NAMES;
+use backwater::terrain::Ground;
 use backwater::{Tuning, World};
 use common::*;
 use engine::assets::check_folder;
@@ -40,11 +42,18 @@ fn a_frame_draws_the_clearing_the_hunter_the_animals_and_the_hud() {
 fn every_scenario_builds_with_the_hunter_on_open_ground() {
     for name in NAMES {
         let world = world(name);
-        let cell = world.map.cell_at(world.hunter.pos()).expect("on the map");
-        assert_eq!(world.map.kind(cell), Some("grass"), "{name}");
+        let ground = Ground::at(&world.map, world.hunter.pos());
+        assert!(
+            !matches!(ground, Ground::Woods | Ground::Water),
+            "{name}: the hunter on {ground:?}"
+        );
         for animal in &world.animals {
-            let cell = world.map.cell_at(animal.pos).expect("on the map");
-            assert_eq!(world.map.kind(cell), Some("grass"), "{name}: {}", animal.id);
+            let ground = Ground::at(&world.map, animal.pos);
+            let want = match animal.species {
+                Species::Gator => Ground::Water,
+                _ => Ground::Grass,
+            };
+            assert_eq!(ground, want, "{name}: {}", animal.id);
         }
         assert_eq!(world.check_invariants(), Ok(()), "{name}");
     }

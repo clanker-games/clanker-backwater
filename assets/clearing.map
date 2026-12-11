@@ -1,19 +1,34 @@
-# The clearing of M1: one small clearing in the woods with a pond's edge, 60 by
-# 38 cells of 16 pixels, 240 by 152 yards. The woods are solid to the hunter and
-# not to the animals, who come in through them and leave by them; the pond is
-# solid to both, until M2 brings shallows. Spawns: the hunter's start, the deer
-# and the hog.
+# The clearing: one small clearing in the woods round a pond, 60 by 38 cells of
+# 16 pixels, 240 by 152 yards. The woods are solid to the hunter and not to the
+# animals, who come in through them and leave by them. The deep water is solid
+# to everything but the gator; a ring of shallows round it is not, and a step or
+# a run there is a splash (M2). A trail comes down from the north to a dock out
+# over the pond; dry brush lies to the north-east and round the island of woods;
+# mud lies on the south-west bank. Spawns: the hunter's start, the deer, the hog
+# and the gator. Each kind's noise and speed are in `tuning.toml`'s `[terrain]`.
 
 kind grass
 kind woods solid
 kind water solid
+kind shallows
+kind mud
+kind trail
+kind brush
+kind boardwalk
 
 ground grass bc noise 28
+ground brush cd noise 6 edge 4 8
+ground trail mn streaks 12 2 1 edge 3 8
+ground mud lm noise 8 edge 4 8
+ground shallows st noise 16 edge 3 8
 ground water rs noise 24 edge 3 8
 ground woods ef noise 5 edge 5 8 rim topleft shadow 4 topleft
+tile boardwalk plank
 
 scatter grass tuft 35 spacing 14 clump 48
-scatter grass reed 70 spacing 7 near water 10
+scatter grass reed 70 spacing 7 near shallows 10
+scatter shallows reed 30 spacing 9
+scatter brush stalk 80 spacing 6
 scatter woods crown 90 spacing 13
 
 map clearing
@@ -21,43 +36,49 @@ cell 16 16
 legend . = grass
 legend T = woods
 legend ~ = water
+legend , = shallows
+legend % = mud
+legend : = trail
+legend * = brush
+legend = = boardwalk
 legend @ = grass + start
 legend d = grass + deer
 legend h = grass + hog
+legend G = water + gator
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTT...TTT
-TTTTTTTTTTTT......TTTTTTTTTTTT...........TTTTTTTTTTTT......T
-TTTTT....TT.............TTTTT.............TTTT....T........T
-TTT.......................T................................T
-TT........................................................TT
-TT.........................T.............................TTT
-TTT.......................TTT...........................TTTT
-TTT........................T............T...............TTTT
-TTTT............d......................TTT...............TTT
-TTTTT...................................T................TTT
-TTTTT.......d............................................TTT
-TTTTT....................................................TTT
-TTTT....................................................TTTT
-TTTT..........d.........................................TTTT
-TTTTT...................................................TTTT
-TTTTT....................................................TTT
-TTTTT.....................................................TT
-TTTTT.........................@............................T
-TTTTT......................................................T
-TTTT.......................................~~~~~~..........T
-TTT.......................................~~~~~~~~~~.......T
-TT.......................................~~~~~~~~~~~~.....TT
-TT.......................................~~~~~~~~~~~~.....TT
-TTT...........TTT........................~~~~~~~~~~~~~....TT
-TTT...........TTT........................~~~~~~~~~~~~~~...TT
-TTTT..........TTT...................h...~~~~~~~~~~~~~~~~~.TT
-TTTT...................................~~~~~~~~~~~~~~~~~~.TT
-TTT...................................~~~~~~~~~~~~~~~~~~~~TT
-TTT...................................~~~~~~~~~~~~~~~~~~~TTT
-TTT.....................................~~~~~~~~~~~~~~~.TTTT
-TTTT......................................~~~~~~~~......TTTT
-TTTT....................................................TTTT
+TTTTTTTTTTTT......TTTTTTTTTTTT........:..TTTTTTTTTTTT***...T
+TTTTT....TT.............TTTTT.........:...TTTT.***T.****...T
+TTT.......................T...........:.....*.****.****....T
+TT....................................:......****.****.*..TT
+TT.........................T..........:.....****.****.**.TTT
+TTT.......................TTT.........:.....***.****.***TTTT
+TTT........................T.........:..T...............TTTT
+TTTT............d....................:.TTT...............TTT
+TTTTT................................:..T................TTT
+TTTTT.......d........................:...................TTT
+TTTTT...............................:....................TTT
+TTTT................................:...................TTTT
+TTTT..........d.....................:...................TTTT
+TTTTT...............................:...................TTTT
+TTTTT..............................:.....................TTT
+TTTTT..............................:......................TT
+TTTTT.........................@....:.......................T
+TTTTT..............................:.......................T
+TTTT..............................:........,,,,,,..........T
+TTT...............................:..,,,,,,,~~~~,,,,.......T
+TT................................:..,,,,,,~~~~~~~~,,.....TT
+TT..........*******...............:=========~~~~~~~~,.....TT
+TTT.........**TTT**..................,,,,,~~~~~~~~~~,,....TT
+TTT.........**TTT**..................,,,,,~~~~~~~~~~~,,...TT
+TTTT........**TTT**.................h...,,~~~~~~~~G~~~,,,.TT
+TTTT........*******....................,,~~~~~~~~~~~~~~~,.TT
+TTT..............................%%%%%,,~~~~~~~~~~~~~~~~,,TT
+TTT.............................%%%%%%,,,~~~~~~~~~~~~~,,,TTT
+TTT............................%%%%%%,,,,,,~~~~~~,,,,,,,TTTT
+TTTT..........................%%%%%%%%%,,,,,,,,,,,,,,,,,TTTT
+TTTT..........................%%%%%%%%%%.,,,,,,,,,,.....TTTT
 TTTTT...............TTTT.............TTTT...............TTTT
 TTTTTTT.......TTTTTTTTTTT...........TTTTTTTTTTTT......TTTTTT
 TTTTTTTT....TTTTTTTTTTTTTT...TTTT..TTTTTTTTTTTTTT....TTTTTTT

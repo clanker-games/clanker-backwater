@@ -44,3 +44,32 @@ kind = "thump"
 hz = [180, 90]
 decay = 0.05
 level = 0.3
+
+# Something heavy hitting the water: the hunter rolling through the shallows, or
+# the gator lunging out of the pond. A low slap of noise as the body meets the
+# water, a hollow plop under it, and drops falling back over a third of a second.
+[splash]
+energy = -28
+vary = 1.0
+
+[[splash.layer]]
+kind = "noise"
+filter = "band"
+hz = [1400, 600]
+sweep = 0.06
+decay = 0.07
+rise = 0.01
+
+[[splash.layer]]
+kind = "thump"
+hz = [260, 110]
+decay = 0.05
+level = 0.35
+
+[[splash.layer]]
+kind = "grains"
+over = 0.35
+hz = [2500, 6000]
+count = 40
+at = 0.03
+level = 0.4

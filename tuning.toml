@@ -3,7 +3,7 @@
 # again when it changes; `cargo sim --set key=value` overrides one value a run.
 
 bg_color = "#202838"
-# Where the game starts: clearing, deer, hog or empty (src/scenarios.rs).
+# Where the game starts: clearing, deer, hog, gator, pond or empty (src/scenarios.rs).
 start = "clearing"
 # Every animal's rings in the window too, while tuning. Always in --overlay.
 show_rings = false
@@ -42,6 +42,40 @@ loud = 40.0
 ring_time = 0.6
 ring_most = 60.0
 
+# What the ground does to a step, a roll or a run made on it, and to the speed
+# across it (design, "Terrain"). On water such a noise is a splash. The deep
+# water is the shallows' row, for the gator, whose swimming makes no noise.
+[terrain]
+near_water = 3.0
+
+[terrain.grass]
+noise = 1.0
+speed = 1.0
+
+[terrain.woods]
+noise = 1.0
+speed = 1.0
+
+[terrain.trail]
+noise = 0.8
+speed = 1.0
+
+[terrain.brush]
+noise = 1.6
+speed = 1.0
+
+[terrain.shallows]
+noise = 1.5
+speed = 0.85
+
+[terrain.mud]
+noise = 0.5
+speed = 0.6
+
+[terrain.boardwalk]
+noise = 1.4
+speed = 1.1
+
 [weapons]
 shells = 2
 load_time = 0.8
@@ -74,6 +108,7 @@ follow = 0.12
 [clearing]
 deer = 3
 hogs = 1
+gators = 1
 refill = true
 arrive_every = 20.0
 arrive_away = 60.0
@@ -83,6 +118,7 @@ body_time = 20.0
 
 [species.deer]
 hearing = 1.4
+splash = 1.8
 aware = 35.0
 react = 25.0
 attack = 0.0
@@ -111,9 +147,13 @@ stampede = 30.0
 stampede_every = 0.5
 squeal = 0.0
 armor_front = 1.0
+flank = 1.0
+land_reach = 0.0
+hold = 0.0
 
 [species.hog]
 hearing = 1.0
+splash = 1.3
 aware = 30.0
 react = 20.0
 attack = 6.0
@@ -142,3 +182,45 @@ stampede = 20.0
 stampede_every = 0.5
 squeal = 25.0
 armor_front = 0.5
+flank = 1.0
+land_reach = 0.0
+hold = 0.0
+
+# The ambusher of the pond. `stampede` is its lunge's splash; `trot` its stalk,
+# `walk` its drift; `charge` and `overshoot` its lunge; `hold` the seconds of
+# its death roll before the second bite; `land_reach` the yards it comes up the
+# bank; `flank` the harm to its side while it recovers.
+[species.gator]
+hearing = 0.6
+splash = 2.0
+aware = 15.0
+react = 10.0
+attack = 4.0
+aggression = 0.8
+hp = 15.0
+rep = 80
+telegraph = 0.6
+recover = 2.0
+stun = 0.0
+walk = 1.0
+trot = 3.0
+run = 6.0
+charge = 20.0
+overshoot = 1.5
+radius = 2.5
+head_down_rings = 1.0
+graze = [4.0, 9.0]
+look = [1.0, 2.0]
+alert_time = 1.0
+calm = 6.0
+flee_time = 0.0
+investigate_time = 0.0
+turn = 2.0
+wander = 10.0
+stampede = 30.0
+stampede_every = 0.5
+squeal = 0.0
+armor_front = 0.5
+flank = 2.0
+land_reach = 4.0
+hold = 1.0

@@ -80,3 +80,50 @@ ffffffffffffffff
 ................
 ................
 ................
+
+# Dry brush: dead stalks, pale and yellowed, three of them, each 5 by 7.
+sprite stalk
+origin 2 6
+..n..
+.Fn..
+.nFn.
+FnmFn
+.mnm.
+.mFm.
+..m..
+
+n...n
+F..F.
+nFnn.
+.nFm.
+.mnF.
+.mmm.
+..m..
+
+.n...
+.nF.n
+Fnn.F
+.Fnn.
+.mFm.
+..mm.
+..m..
+
+# The dock's boards, a cell of 16: planks laid across the walk, with the beams
+# showing dark at its two edges.
+sprite plank
+hhhhhhhhhhhhhhhh
+hijjihijjihijjih
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+ijjjiijjjiijjjii
+hijjihijjihijjih
+hhhhhhhhhhhhhhhh

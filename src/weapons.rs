@@ -185,7 +185,7 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
         arms.thrust_wind = 0;
     }
 
-    if world.hunter.rolling() {
+    if world.hunter.rolling() || world.hunter.held_by.is_some() {
         arms.thrust_wind = 0;
         return;
     }

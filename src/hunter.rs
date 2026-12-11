@@ -11,6 +11,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::noise::{NoiseKind, Noises};
+use crate::terrain::{self, TerrainTuning};
 use crate::weapons::{Arms, Weapon};
 use crate::{Event, steps, yd};
 
@@ -71,6 +72,8 @@ pub enum Gait {
     Sprint,
     Roll,
     Knocked,
+    /// In a gator's jaws: still, until a roll breaks free or the death roll ends.
+    Held,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -107,6 +110,8 @@ pub struct Hunter {
     pub paces: u32,
     /// Was the hunter moving on a diagonal last step.
     pub diagonal: bool,
+    /// The gator whose jaws hold the hunter, in its death roll.
+    pub held_by: Option<u32>,
 }
 
 impl Hunter {
@@ -132,6 +137,7 @@ impl Hunter {
             rested: 0,
             paces: 0,
             diagonal: false,
+            held_by: None,
         };
         hunter.place(at);
         hunter
@@ -181,6 +187,7 @@ impl Hunter {
         self.roll_left = 0;
         if self.health == 0 {
             self.dead = true;
+            self.held_by = None;
             self.gait = Gait::Knocked;
             events.push(Event::Died);
         } else {
@@ -193,7 +200,9 @@ impl Hunter {
 }
 
 /// One step of the hunter: aim, the roll and the sprint from `a`, moving, the
-/// stamina and the footsteps' noise.
+/// stamina and the footsteps' noise. The ground underfoot sets the speed and
+/// how loud a step or a roll is. Held in a gator's jaws, the hunter cannot move,
+/// and a roll, if there is the stamina for it, breaks free.
 #[allow(clippy::too_many_arguments)]
 pub fn step(
     hunter: &mut Hunter,
@@ -203,6 +212,7 @@ pub fn step(
     area: Rect,
     camera: Vec2,
     tuning: &HunterTuning,
+    ground: &TerrainTuning,
     noises: &mut Noises,
     events: &mut Vec<Event>,
 ) {
@@ -231,6 +241,20 @@ pub fn step(
     hunter.safe = hunter.safe.saturating_sub(1);
     hunter.roll_gap = hunter.roll_gap.saturating_sub(1);
 
+    if hunter.held_by.is_some() {
+        hunter.knock_left = 0;
+        let can = roll && hunter.roll_gap == 0 && hunter.stamina >= tuning.roll_cost;
+        if !can {
+            hunter.gait = Gait::Held;
+            hunter.diagonal = false;
+            hunter.rested = 0;
+            hunter.stride = steps(tuning.stride_sneak);
+            return;
+        }
+        hunter.held_by = None;
+        events.push(Event::BrokeFree);
+    }
+
     let can_roll = !hunter.rolling() && hunter.knock_left == 0 && hunter.roll_gap == 0;
     if roll && can_roll && hunter.stamina >= tuning.roll_cost {
         hunter.stamina -= tuning.roll_cost;
@@ -242,11 +266,23 @@ pub fn step(
         };
         hunter.roll_at = 0;
         hunter.roll_left = steps(tuning.roll_time);
-        noises.hunter(hunter.pos(), tuning.noise_roll, NoiseKind::Roll);
+        let (loudness, kind) = terrain::noise_at(
+            map,
+            ground,
+            hunter.pos(),
+            tuning.noise_roll,
+            NoiseKind::Roll,
+        );
+        noises.hunter(hunter.pos(), loudness, kind);
         events.push(Event::Rolled);
+        if kind == NoiseKind::Splash {
+            let at = hunter.pos();
+            events.push(Event::Splashed { x: at.x, y: at.y });
+        }
     }
 
     let sprinting = !hunter.rolling() && moving && hunter.a_held > tap && hunter.stamina > 0.0;
+    let footing = ground.speed_at(map, hunter.pos());
     let velocity = if hunter.rolling() {
         hunter.gait = Gait::Roll;
         hunter.roll_at += 1;
@@ -254,7 +290,7 @@ pub fn step(
         if hunter.roll_left == 0 {
             hunter.roll_gap = steps(tuning.roll_gap);
         }
-        hunter.roll_dir * yd(tuning.roll_speed)
+        hunter.roll_dir * yd(tuning.roll_speed) * footing
     } else if hunter.knock_left > 0 {
         hunter.gait = Gait::Knocked;
         hunter.knock_left -= 1;
@@ -279,7 +315,7 @@ pub fn step(
         } else {
             yd(speed)
         };
-        way * per_axis
+        way * per_axis * footing
     } else {
         hunter.gait = Gait::Stand;
         hunter.diagonal = false;
@@ -313,7 +349,9 @@ pub fn step(
             if hunter.stride >= steps(every) {
                 hunter.stride = 0;
                 hunter.paces += 1;
-                noises.hunter(hunter.pos(), loudness, NoiseKind::Step);
+                let (loudness, kind) =
+                    terrain::noise_at(map, ground, hunter.pos(), loudness, NoiseKind::Step);
+                noises.hunter(hunter.pos(), loudness, kind);
             }
         }
         None => hunter.stride = steps(tuning.stride_sneak),

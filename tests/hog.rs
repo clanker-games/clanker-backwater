@@ -306,8 +306,11 @@ fn the_knife_does_more_to_a_hog_open_after_its_charge_and_less_to_its_armored_fr
 #[test]
 fn a_charge_into_the_pond_stuns_the_hog_for_longer() {
     let mut world = world("hog");
-    // The pond is south and east of the start: stand with it behind.
-    let shore = world.map.cell_rect(Cell::new(42, 20)).center();
+    // The pond is south and east of the start: stand in its shallows with the
+    // deep water behind.
+    let shore = world.map.cell_rect(Cell::new(45, 21)).center();
+    assert_eq!(world.map.kind(Cell::new(45, 21)), Some("shallows"));
+    assert_eq!(world.map.kind(Cell::new(45, 22)), Some("water"));
     world.hunter.place(shore);
     let hunter = world.hunter.pos();
     let hog_at = hunter + vec2(0.0, -yd(15.0));

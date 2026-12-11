@@ -1,11 +1,17 @@
 //! Where the game starts (`start` in `tuning.toml`) and who comes into the
 //! clearing while it runs.
 //!
-//! - `clearing`: the hunter at the map's start, the deer and the hog at their
-//!   spawns, and a new animal walking in through the woods, far from the
-//!   hunter, whenever the clearing is short of one. M1's game.
+//! - `clearing`: the hunter at the map's start, the deer, the hog and the gator
+//!   at their spawns, and a new deer or hog walking in through the woods, far
+//!   from the hunter, whenever the clearing is short of one. The game. A gator
+//!   killed is not replaced.
 //! - `deer`: the hunter and one deer, grazing 45 yards east. For tuning a stalk.
 //! - `hog`: the hunter and one hog, rooting 45 yards east. For tuning a fight.
+//! - `gator`: the hunter at the end of the dock and the gator under the water
+//!   about 30 yards off. For tuning the gator.
+//! - `pond`: the hunter west of the pond, two deer grazing between the hunter
+//!   and the water, and the gator in it. For the chain of a shot, deer in
+//!   flight through the shallows, and the gator woken by their splashing.
 //! - `empty`: the hunter alone.
 
 use engine::prelude::*;
@@ -20,6 +26,7 @@ pub struct ClearingTuning {
     /// How many of each the clearing holds.
     pub deer: u32,
     pub hogs: u32,
+    pub gators: u32,
     /// Whether a new animal comes in for one that died or left, and the seconds
     /// between arrivals.
     pub refill: bool,
@@ -29,7 +36,20 @@ pub struct ClearingTuning {
 }
 
 /// The names `start` may take.
-pub const NAMES: [&str; 4] = ["clearing", "deer", "hog", "empty"];
+pub const NAMES: [&str; 6] = ["clearing", "deer", "hog", "gator", "pond", "empty"];
+
+/// The middle of a cell of the map.
+fn cell_middle(world: &World, col: u32, row: u32) -> Vec2 {
+    world.map.cell_rect(Cell::new(col, row)).center()
+}
+
+/// The gator's place in the pond, from the map's spawn.
+fn gator_home(world: &World) -> Vec2 {
+    match world.map.spawns_of("gator").next() {
+        Some(cell) => world.map.cell_rect(cell).center(),
+        None => world.map_rect().center(),
+    }
+}
 
 /// Builds the scenario `name`. Panics on a name it does not know, which the
 /// tests catch.
@@ -54,6 +74,28 @@ pub fn build(world: &mut World, name: &str) {
                 let at = world.map.cell_rect(cell).center();
                 add(world, Species::Hog, at);
             }
+            let gators: Vec<Cell> = world.map.spawns_of("gator").collect();
+            for cell in gators
+                .into_iter()
+                .take(world.tuning.clearing.gators as usize)
+            {
+                let at = world.map.cell_rect(cell).center();
+                add(world, Species::Gator, at);
+            }
+        }
+        "gator" => {
+            let dock_end = cell_middle(world, 43, 24);
+            world.hunter.place(dock_end);
+            add(world, Species::Gator, gator_home(world));
+        }
+        "pond" => {
+            world.hunter.place(cell_middle(world, 24, 27));
+            for (col, row) in [(35, 27), (34, 28)] {
+                let at = cell_middle(world, col, row);
+                let index = add(world, Species::Deer, at);
+                world.animals[index].heading = 0.0;
+            }
+            add(world, Species::Gator, gator_home(world));
         }
         "deer" => {
             let index = add(world, Species::Deer, start + vec2(yd(45.0), 0.0));

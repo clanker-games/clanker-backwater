@@ -1,5 +1,7 @@
 //! Backwater: a top-down swamp hunting game. M1 is the combat slice: one
-//! clearing with a pond's edge, the shotgun and the knife, deer and a hog.
+//! clearing with a pond's edge, the shotgun and the knife, deer and a hog. M2
+//! adds the ground, trail, brush, shallows, mud and a dock, each with its noise
+//! and speed, splashes, and the gator in the pond.
 //!
 //! `World` holds the systems, a module each, and `step` and `draw` call them in a
 //! fixed order. The design speaks yards and seconds and so does `tuning.toml`; the
@@ -12,11 +14,13 @@ use serde::{Deserialize, Serialize};
 pub mod animals;
 pub mod camera;
 pub mod deer;
+pub mod gator;
 pub mod hog;
 pub mod hud;
 pub mod hunter;
 pub mod noise;
 pub mod scenarios;
+pub mod terrain;
 pub mod weapons;
 
 use animals::{Animal, Species, SpeciesTable};
@@ -24,6 +28,7 @@ use camera::CameraTuning;
 use hunter::{Hunter, HunterTuning};
 use noise::{NoiseTuning, Noises};
 use scenarios::ClearingTuning;
+use terrain::TerrainTuning;
 use weapons::{Arms, Weapon, WeaponsTuning};
 
 /// Pixels a yard.
@@ -60,6 +65,7 @@ pub struct Tuning {
     pub show_rings: bool,
     pub hunter: HunterTuning,
     pub noise: NoiseTuning,
+    pub terrain: TerrainTuning,
     pub weapons: WeaponsTuning,
     pub camera: CameraTuning,
     pub clearing: ClearingTuning,
@@ -83,6 +89,12 @@ impl Default for Tuning {
 pub enum Event {
     /// The hunter rolled.
     Rolled,
+    /// Something hit the water hard enough to hear: the hunter rolling in it, or
+    /// the gator lunging out of it.
+    Splashed {
+        x: f32,
+        y: f32,
+    },
     /// The shotgun fired, from `x`, `y`.
     Shot {
         x: f32,
@@ -116,10 +128,16 @@ pub enum Event {
     SquaredUp {
         animal: u32,
     },
-    /// A hog charged.
+    /// A hog charged, or a gator lunged.
     Charged {
         animal: u32,
     },
+    /// A gator's bite held: the death roll begins.
+    Seized {
+        animal: u32,
+    },
+    /// The hunter rolled out of a gator's jaws.
+    BrokeFree,
     /// An animal left the clearing for good.
     Left {
         animal: u32,
@@ -303,6 +321,7 @@ impl Game for World {
             map_rect,
             self.camera,
             &self.tuning.hunter,
+            &self.tuning.terrain,
             &mut self.noises,
             events,
         );
@@ -361,6 +380,15 @@ impl Game for World {
                 self.hunter.stamina
             ));
         }
+        if let Some(id) = self.hunter.held_by
+            && self
+                .animal(id)
+                .is_none_or(|animal| animal.state != animals::State::DeathRoll)
+        {
+            return Err(format!(
+                "the hunter is held by {id}, which is not in its death roll"
+            ));
+        }
         if self.arms.shells > self.tuning.weapons.shells {
             return Err(format!("the shotgun holds {} shells", self.arms.shells));
         }
@@ -381,13 +409,14 @@ impl Game for World {
             Event::Loaded { .. } => Some("reload"),
             Event::Hurt { .. } | Event::Died => Some("hurt"),
             Event::Rolled => Some("roll"),
+            Event::Splashed { .. } => Some("splash"),
             _ => None,
         }
     }
 
     fn sound_at(event: &Event) -> Option<(f32, f32)> {
         match *event {
-            Event::Shot { x, y } => Some((x, y)),
+            Event::Shot { x, y } | Event::Splashed { x, y } => Some((x, y)),
             _ => None,
         }
     }
