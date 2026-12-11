@@ -111,11 +111,12 @@ fn prep_picks_two_and_enter_launches_the_boat_with_them_loudest_first() {
         "off the boat"
     );
     assert_eq!(world.arms.held, Weapon::Rifle);
+    // Every species the shallows hold at dawn is out (the turtle is the
+    // bayou's, M7).
+    let out = backwater::daytime::out(&world);
     for species in Species::ALL {
-        assert!(
-            world.animals.iter().any(|animal| animal.species == species),
-            "no {species:?} in the hunt"
-        );
+        let here = world.animals.iter().any(|animal| animal.species == species);
+        assert_eq!(here, out.of(species) > 0, "{species:?} in the hunt");
     }
 
     // `1` and `2` are the two picked; the shotgun left at home is not to be had.

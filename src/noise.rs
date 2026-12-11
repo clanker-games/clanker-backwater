@@ -32,6 +32,10 @@ pub enum NoiseKind {
     /// A step, a roll or a run in the water (M2): louder, and heard with the
     /// `splash` hearing of anything in or near the water.
     Splash,
+    /// The call, a noise made on purpose, and a trap springing (M7). Neither
+    /// is taken for the hunter.
+    Call,
+    Trap,
 }
 
 /// One noise, made this step or the last.
@@ -109,6 +113,22 @@ impl Noises {
         );
     }
 
+    /// A noise that is nobody's (M7): the call where it was thrown, a trap
+    /// springing. Heard this step, and no animal that answers it is in an
+    /// encounter for it.
+    pub fn decoy(&mut self, pos: Vec2, loudness: f32, kind: NoiseKind) {
+        self.push(
+            Noise {
+                pos,
+                loudness,
+                kind,
+                by_hunter: false,
+                by_animal: None,
+            },
+            false,
+        );
+    }
+
     /// A noise of an animal's, heard from the next step.
     pub fn animal(&mut self, id: u32, pos: Vec2, loudness: f32, kind: NoiseKind) {
         self.push(
@@ -158,6 +178,8 @@ fn ring_color(kind: NoiseKind) -> Color {
         NoiseKind::Stampede => Color::hex(0xa08257),
         NoiseKind::Squeal => Color::hex(0xd4594a),
         NoiseKind::Splash => Color::hex(0x5289b0),
+        NoiseKind::Call => Color::hex(0x9ad06f),
+        NoiseKind::Trap => Color::hex(0xd4594a),
     }
 }
 

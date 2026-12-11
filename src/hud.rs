@@ -102,18 +102,45 @@ pub fn draw(world: &World, d: &mut DrawList) {
     };
     let line = format!("{} {}", other.1, other.0.name());
     say_small(d, vec2(12.0, base - 14.0), &line, GREY, "other_weapon");
-    if arms.held == Weapon::Shotgun {
+    // The supplies left (M7), over it.
+    let tools = &world.tools;
+    let line = format!(
+        "4 TRAP {}  5 BAIT {}  6 CALL {}",
+        tools.traps_left, tools.baits_left, tools.calls_left
+    );
+    say_small(d, vec2(12.0, base - 28.0), &line, GREY, "tools");
+    let held = match arms.held {
+        Weapon::Shotgun => Some((tuning.weapons.shells, arms.shells, RED, "shell")),
+        Weapon::Revolver => Some((tuning.revolver.rounds, arms.rounds, YELLOW, "round")),
+        _ => None,
+    };
+    if let Some((most, have, color, tag)) = held {
         let x = 12.0 + arms.held.name().len() as f32 * 16.0 + 8.0;
-        for i in 0..tuning.weapons.shells {
+        for i in 0..most {
             let at = Rect::new(x + i as f32 * 10.0, base, 6.0, 14.0);
-            let color = if i < arms.shells { RED } else { GREY };
+            let color = if i < have { color } else { GREY };
             d.rect(Rect::new(at.x + 2.0, at.y + 2.0, at.w, at.h), INK)
-                .tag("shell", i);
-            d.rect(at, color).tag("shell", i);
+                .tag(tag, i);
+            d.rect(at, color).tag(tag, i);
         }
         if arms.loading.is_some() {
-            let x = x + tuning.weapons.shells as f32 * 10.0 + 8.0;
+            let x = x + most as f32 * 10.0 + 8.0;
             say(d, vec2(x, base), "LOADING", YELLOW, "loading");
+        }
+    }
+    if arms.held == Weapon::Spear {
+        let x = 12.0 + arms.held.name().len() as f32 * 16.0 + 8.0;
+        let word = match arms.spear {
+            crate::spear::Spear::InHand => String::new(),
+            crate::spear::Spear::Flying { .. } => "THROWN".to_string(),
+            crate::spear::Spear::In(id) => world.animal(id).map_or(String::new(), |animal| {
+                format!("IN THE {}", animal.species.name().to_uppercase())
+            }),
+            crate::spear::Spear::Ground(_) => "ON THE GROUND".to_string(),
+            crate::spear::Spear::Lost => "LOST".to_string(),
+        };
+        if !word.is_empty() {
+            say(d, vec2(x, base), &word, YELLOW, "spear_word");
         }
     }
 
@@ -172,6 +199,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             "B  TAKE THE {}",
             world.animals[index].species.name().to_uppercase()
         )),
+        Reach::Spear => Some("B  TAKE THE SPEAR".to_string()),
         Reach::Launch => Some("B  HEAD HOME".to_string()),
         Reach::Mud => Some("B  MUD UP".to_string()),
         Reach::Nothing => None,

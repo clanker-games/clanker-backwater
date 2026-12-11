@@ -116,6 +116,18 @@ pub struct Hunter {
     pub held_by: Option<u32>,
     /// Steps of mud left on the hunter, which cuts the scent.
     pub mud: u32,
+    /// The animal whose jaws the hunter last rolled out of (M7: the gator's
+    /// or the turtle's), for the journal.
+    #[serde(default)]
+    pub freed_from: Option<u32>,
+    /// A cottonmouth's venom (M7): doses still to come, the steps to the next,
+    /// and the steps between them.
+    #[serde(default)]
+    pub venom: u32,
+    #[serde(default)]
+    pub venom_in: u32,
+    #[serde(default)]
+    pub venom_every: u32,
 }
 
 impl Hunter {
@@ -143,6 +155,10 @@ impl Hunter {
             diagonal: false,
             held_by: None,
             mud: 0,
+            freed_from: None,
+            venom: 0,
+            venom_in: 0,
+            venom_every: 0,
         };
         hunter.place(at);
         hunter
@@ -181,6 +197,42 @@ impl Hunter {
     /// after a hit.
     pub fn is_safe(&self, tuning: &HunterTuning) -> bool {
         (self.rolling() && self.roll_at < steps(tuning.roll_safe)) || self.safe > 0
+    }
+
+    /// Venom in the hunter: `doses` more harms to come, one each `every`
+    /// steps. More venom adds to what is left and starts the count again.
+    pub fn poison(&mut self, doses: u32, every: u32) {
+        self.venom += doses;
+        self.venom_every = every.max(1);
+        self.venom_in = self.venom_every;
+    }
+
+    /// The venom working: a harm when a dose comes due, which nothing makes
+    /// safe and which knocks nothing.
+    fn venom_step(&mut self, events: &mut Vec<Event>) {
+        if self.venom == 0 || self.dead {
+            return;
+        }
+        self.venom_in = self.venom_in.saturating_sub(1);
+        if self.venom_in > 0 {
+            return;
+        }
+        self.venom -= 1;
+        self.venom_in = self.venom_every;
+        self.health = self.health.saturating_sub(1);
+        self.hurts += 1;
+        events.push(Event::VenomHurt);
+        if self.health == 0 {
+            self.dead = true;
+            self.venom = 0;
+            self.held_by = None;
+            self.gait = Gait::Knocked;
+            events.push(Event::Died);
+        } else {
+            events.push(Event::Hurt {
+                health: self.health,
+            });
+        }
     }
 
     /// A blow from `dir`: one health, a knock that way and a moment of safety.
@@ -249,6 +301,10 @@ pub fn step(
         hunter.a_held = 0;
     }
     hunter.safe = hunter.safe.saturating_sub(1);
+    hunter.venom_step(events);
+    if hunter.dead {
+        return;
+    }
     // Mud wears off, and the water washes it off at once.
     hunter.mud = hunter.mud.saturating_sub(1);
     if terrain::Ground::at(map, hunter.pos()).wet() {
@@ -266,6 +322,7 @@ pub fn step(
             hunter.stride = steps(tuning.stride_sneak);
             return;
         }
+        hunter.freed_from = hunter.held_by;
         hunter.held_by = None;
         events.push(Event::BrokeFree);
     }
@@ -420,6 +477,22 @@ pub fn draw(hunter: &Hunter, arms: &Arms, d: &mut DrawList) {
                 let to = pos + face * (11.0 - arms.kick as f32) + side;
                 d.stroke(&[from, to], 2.0, Color::hex(0x45475a))
                     .tag("weapon", 0);
+            }
+            Weapon::Revolver => {
+                let from = pos + face * 3.0 + side;
+                let to = pos + face * (9.0 - arms.kick as f32) + side;
+                d.stroke(&[from, to], 2.0, Color::hex(0x1a1c2c))
+                    .tag("weapon", 0);
+            }
+            Weapon::Spear => {
+                if arms.spear == crate::spear::Spear::InHand {
+                    let from = pos - face * 6.0 + side;
+                    let to = pos + face * 14.0 + side;
+                    d.stroke(&[from, to], 1.5, Color::hex(0x85603f))
+                        .tag("weapon", 0);
+                    d.stroke(&[to - face * 3.0, to + face], 2.0, Color::hex(0x9a9ba3))
+                        .tag("weapon", 0);
+                }
             }
             Weapon::Knife => {
                 let reach = if arms.thrust_wind > 0 { 4.0 } else { 6.0 };

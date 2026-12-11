@@ -119,6 +119,10 @@ pub struct PartTuning {
     pub gator: Variant,
     #[serde(default)]
     pub rabbit: Variant,
+    #[serde(default)]
+    pub cottonmouth: Variant,
+    #[serde(default)]
+    pub turtle: Variant,
 }
 
 impl PartTuning {
@@ -128,18 +132,25 @@ impl PartTuning {
             Species::Hog => &self.hog,
             Species::Gator => &self.gator,
             Species::Rabbit => &self.rabbit,
+            Species::Cottonmouth => &self.cottonmouth,
+            Species::Turtle => &self.turtle,
         }
     }
 }
 
 /// How many of each species are out.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Out {
     pub deer: u32,
     pub hogs: u32,
     pub gators: u32,
     pub rabbits: u32,
+    /// M7's: none where left out.
+    #[serde(default)]
+    pub cottonmouths: u32,
+    #[serde(default)]
+    pub turtles: u32,
 }
 
 impl Out {
@@ -149,14 +160,17 @@ impl Out {
             Species::Hog => self.hogs,
             Species::Gator => self.gators,
             Species::Rabbit => self.rabbits,
+            Species::Cottonmouth => self.cottonmouths,
+            Species::Turtle => self.turtles,
         }
     }
 }
 
 /// A layer over a species' row (design, "Animals"): times (`aware`, `react`,
-/// `hearing`, `recover`, `hp`, `wander`, `rep`, `cash`) or plus (`scent`,
-/// `aggression`, `telegraph`), and three ways of acting switched on. A field
-/// left out changes nothing.
+/// `hearing`, `recover`, `hp`, `wander`, `rep`, `cash`, `charge`) or plus
+/// (`scent`, `aggression`, `telegraph`), a floor under the telegraph
+/// (`telegraph_min`, M7's enraged), and three ways of acting switched on. A
+/// field left out changes nothing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Variant {
@@ -172,6 +186,12 @@ pub struct Variant {
     pub wander: f32,
     pub rep: f32,
     pub cash: f32,
+    /// The speed of its charge or lunge (M7: the cottonmouth cold at dawn and
+    /// at night).
+    pub charge: f32,
+    /// The least its telegraph may be after this layer, in seconds: so a
+    /// layer that shortens the warning never takes it away (pillar 1).
+    pub telegraph_min: f32,
     /// Lying up in cover: it does not wander off while unaware.
     pub bedded: bool,
     /// The gator's: out on the bank in the sun while unaware.
@@ -194,6 +214,8 @@ impl Default for Variant {
             wander: 1.0,
             rep: 1.0,
             cash: 1.0,
+            charge: 1.0,
+            telegraph_min: 0.0,
             bedded: false,
             basking: false,
             skittish: false,
@@ -210,7 +232,10 @@ impl Variant {
         row.splash *= self.hearing;
         row.scent = (row.scent + self.scent).max(0.0);
         row.aggression += self.aggression;
-        row.telegraph = (row.telegraph + self.telegraph).max(0.0);
+        row.telegraph = (row.telegraph + self.telegraph)
+            .max(self.telegraph_min.min(row.telegraph))
+            .max(0.0);
+        row.charge *= self.charge;
         row.recover *= self.recover;
         row.hp *= self.hp;
         row.wander *= self.wander;
@@ -248,13 +273,11 @@ pub fn row(tuning: &crate::Tuning, part: Part, species: Species) -> SpeciesTunin
 pub fn rows(tuning: &crate::Tuning, part: Part) -> SpeciesTable {
     let mut table = tuning.species.clone();
     for species in Species::ALL {
-        let row = match species {
-            Species::Deer => &mut table.deer,
-            Species::Hog => &mut table.hog,
-            Species::Gator => &mut table.gator,
-            Species::Rabbit => &mut table.rabbit,
-        };
-        tuning.daytime.of(part).variant(species).apply(row);
+        tuning
+            .daytime
+            .of(part)
+            .variant(species)
+            .apply(table.of_mut(species));
     }
     table
 }
@@ -265,10 +288,14 @@ pub fn rep(world: &World) -> f32 {
 }
 
 /// How many of each are out now. The `clearing` scenario keeps the clearing's
-/// own counts, as M1 to M5 had them; the hunt takes the part's.
+/// own counts, as M1 to M5 had them; the hunt takes the part's in the first
+/// region, and the region's own for the part in the others (M7,
+/// `regions.rs`).
 pub fn out(world: &World) -> Out {
     if world.scenario == "hunt" {
-        return world.tuning.daytime.of(part(world)).out;
+        let part = part(world);
+        return crate::regions::out(world, part)
+            .unwrap_or_else(|| world.tuning.daytime.of(part).out);
     }
     let clearing = &world.tuning.clearing;
     Out {
@@ -276,6 +303,8 @@ pub fn out(world: &World) -> Out {
         hogs: clearing.hogs,
         gators: clearing.gators,
         rabbits: clearing.rabbits,
+        cottonmouths: 0,
+        turtles: 0,
     }
 }
 

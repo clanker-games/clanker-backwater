@@ -20,6 +20,7 @@ use crate::animals::{Species, State};
 use crate::daytime::Part;
 use crate::journal::Journal;
 use crate::noise::NoiseKind;
+use crate::regions::Region;
 use crate::weapons::Weapon;
 use crate::{Event, World, steps, yd};
 
@@ -95,6 +96,9 @@ pub struct Bank {
     pub daytime: Part,
     #[serde(default)]
     pub launch: usize,
+    /// The region last picked at prep (M7), which prep offers again.
+    #[serde(default)]
+    pub region: Region,
 }
 
 impl Bank {
@@ -112,6 +116,7 @@ impl Bank {
             journal: Journal::default(),
             daytime: Part::default(),
             launch: 0,
+            region: Region::default(),
         }
     }
 
@@ -156,9 +161,9 @@ pub const LAUNCHES: [Launch; 3] = [
     },
 ];
 
-/// The landing of launch `index`, from the map's spawn.
-pub fn launch_point(map: &Map, index: usize) -> Option<Vec2> {
-    let launch = LAUNCHES.get(index)?;
+/// The landing of launch `index` of a region, from the map's spawn.
+pub fn launch_point(map: &Map, region: Region, index: usize) -> Option<Vec2> {
+    let launch = region.launches().get(index)?;
     map.spawns_of(launch.spawn)
         .next()
         .map(|cell| map.cell_rect(cell).center())
@@ -167,7 +172,11 @@ pub fn launch_point(map: &Map, index: usize) -> Option<Vec2> {
 /// A point given about the landing, the boat pointing east, turned to the
 /// launch in hand.
 fn about_launch(world: &World, offset: Vec2) -> Vec2 {
-    let angle = LAUNCHES.get(world.launch_index).map_or(0.0, |l| l.angle);
+    let angle = world
+        .region
+        .launches()
+        .get(world.launch_index)
+        .map_or(0.0, |l| l.angle);
     world.launch + turn(offset, angle)
 }
 
@@ -192,6 +201,8 @@ pub fn warden_at(world: &World) -> Vec2 {
 pub enum Reach {
     /// Take the body at this index.
     Body(usize),
+    /// Pull the spear out of an animal, or pick it up (M7).
+    Spear,
     Launch,
     /// Mud underfoot to put on (M4), unless the shotgun in hand wants loading.
     Mud,
@@ -221,11 +232,17 @@ pub fn in_reach(world: &World) -> Reach {
     if let Some((index, _)) = best {
         return Reach::Body(index);
     }
+    if crate::spear::in_reach(world) {
+        return Reach::Spear;
+    }
     if pos.distance(world.launch) <= yd(world.tuning.hunt.launch_reach) {
         return Reach::Launch;
     }
-    let loading =
-        world.arms.held == Weapon::Shotgun && world.arms.shells < world.tuning.weapons.shells;
+    let loading = match world.arms.held {
+        Weapon::Shotgun => world.arms.shells < world.tuning.weapons.shells,
+        Weapon::Revolver => world.arms.rounds < world.tuning.revolver.rounds,
+        _ => false,
+    };
     if !loading && crate::terrain::Ground::at(&world.map, pos) == crate::terrain::Ground::Mud {
         return Reach::Mud;
     }
@@ -241,6 +258,10 @@ pub fn interact(world: &mut World, pressed: &Input, events: &mut Vec<Event>) -> 
     match in_reach(world) {
         Reach::Body(index) => {
             take(world, index, events);
+            true
+        }
+        Reach::Spear => {
+            crate::spear::pull(world, events);
             true
         }
         Reach::Launch => {
@@ -282,6 +303,7 @@ const MUD: Emitter = Emitter {
 /// A body into the haul, out of the world.
 fn take(world: &mut World, index: usize, events: &mut Vec<Event>) {
     let animal = world.animals.remove(index);
+    crate::spear::taken(world, animal.id);
     let Some(kill) = animal.kill else {
         return;
     };
@@ -374,7 +396,11 @@ pub fn screen_done(world: &World) -> bool {
 
 /// The boat at the launch: a jon boat tied up in the creek, and the landing's post.
 pub fn draw_launch(world: &World, d: &mut DrawList) {
-    let angle = LAUNCHES.get(world.launch_index).map_or(0.0, |l| l.angle);
+    let angle = world
+        .region
+        .launches()
+        .get(world.launch_index)
+        .map_or(0.0, |l| l.angle);
     let at = boat_at(world);
     let p = |v: Vec2| at + turn(v, angle);
     let hull = [

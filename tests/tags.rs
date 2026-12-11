@@ -73,7 +73,17 @@ fn a_new_bank_holds_no_tags_and_only_the_deer_and_rabbit_are_lawful() {
     assert!(tags::tagged(&world.bank, table, Species::Rabbit));
     assert!(!tags::tagged(&world.bank, table, Species::Hog));
     assert!(!tags::tagged(&world.bank, table, Species::Gator));
-    assert_eq!(tags::for_sale(table), [Species::Hog, Species::Gator]);
+    assert!(!tags::tagged(&world.bank, table, Species::Cottonmouth));
+    assert!(!tags::tagged(&world.bank, table, Species::Turtle));
+    assert_eq!(
+        tags::for_sale(table),
+        [
+            Species::Hog,
+            Species::Gator,
+            Species::Cottonmouth,
+            Species::Turtle
+        ]
+    );
     assert_eq!(
         tags::offer(&world.bank, table, Species::Hog),
         Offer::Short(table.hog.tag)

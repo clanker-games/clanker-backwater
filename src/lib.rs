@@ -11,7 +11,9 @@
 //! what the hunter sees the animals do. M6 brings the time of day: dawn,
 //! midday, dusk and night, picked at prep with the launch and moving on as the
 //! hunt goes, each with who is out and how they act, and night's dark under the
-//! engine's lights.
+//! engine's lights. M7 is the deep swamp: Cypress Bayou and Blackwater,
+//! opened by reputation, enraged animals, the cottonmouth and the turtle, the
+//! revolver and the spear, and the trap, the bait and the call.
 //!
 //! `World` holds the systems, a module each, and `step` and `draw` call them in a
 //! fixed order. The design speaks yards and seconds and so does `tuning.toml`; the
@@ -33,11 +35,15 @@ pub mod hunter;
 pub mod journal;
 pub mod noise;
 pub mod prep;
+pub mod regions;
+pub mod revolver;
 pub mod rifle;
 pub mod scenarios;
 pub mod scent;
+pub mod spear;
 pub mod tags;
 pub mod terrain;
+pub mod tools;
 pub mod weapons;
 pub mod wind;
 
@@ -49,6 +55,7 @@ use hunter::{Hunter, HunterTuning};
 use journal::{Jot, JournalTuning};
 use noise::{NoiseTuning, Noises};
 use prep::Prep;
+use regions::Region;
 use rifle::RifleTuning;
 use scenarios::ClearingTuning;
 use scent::ScentTuning;
@@ -94,6 +101,9 @@ pub struct Tuning {
     pub terrain: TerrainTuning,
     pub weapons: WeaponsTuning,
     pub rifle: RifleTuning,
+    /// M7's revolver and spear.
+    pub revolver: revolver::RevolverTuning,
+    pub spear: spear::SpearTuning,
     pub hunt: HuntTuning,
     pub wind: WindTuning,
     pub scent: ScentTuning,
@@ -102,6 +112,12 @@ pub struct Tuning {
     pub journal: JournalTuning,
     pub camera: CameraTuning,
     pub clearing: ClearingTuning,
+    /// The trap, the bait and the call (M7).
+    pub tools: tools::ToolsTuning,
+    /// The regions (M7): when each opens, who is out there, who is enraged.
+    pub regions: regions::RegionsTuning,
+    /// An enraged animal's row, against its species' (M7).
+    pub enraged: daytime::Variant,
     pub species: SpeciesTable,
 }
 
@@ -174,6 +190,45 @@ pub enum Event {
     },
     /// The hunter rolled out of a gator's jaws.
     BrokeFree,
+    /// A cottonmouth's bite put venom in the hunter: `doses` harms to come
+    /// (M7).
+    Envenomed {
+        animal: u32,
+        doses: u32,
+    },
+    /// A dose of venom came due.
+    VenomHurt,
+    /// A trap set, bait put down and a call made (M7), where; a trap sprung
+    /// on an animal.
+    SetTrap {
+        x: f32,
+        y: f32,
+    },
+    Baited {
+        x: f32,
+        y: f32,
+    },
+    Called {
+        x: f32,
+        y: f32,
+    },
+    TrapSprung {
+        animal: u32,
+    },
+    /// The spear thrown (M7), stuck in an animal, fallen to the ground, gone
+    /// with an animal that left, and pulled out or picked up again.
+    Threw,
+    Speared {
+        animal: u32,
+    },
+    SpearFell {
+        x: f32,
+        y: f32,
+    },
+    SpearLost,
+    PulledSpear {
+        animal: Option<u32>,
+    },
     /// An animal left the clearing for good.
     Left {
         animal: u32,
@@ -280,6 +335,10 @@ pub enum Event {
     PickedLaunch {
         launch: u32,
     },
+    /// At prep, the region picked (M7).
+    PickedRegion {
+        region: Region,
+    },
 }
 
 /// The whole state of the game.
@@ -287,6 +346,8 @@ pub enum Event {
 pub struct World {
     pub rng: Rng,
     pub tuning: Tuning,
+    /// The hunt's supplies (M7).
+    pub tools: tools::Tools,
     pub ids: Ids,
     /// Prep, the hunt or home, and the step it began on.
     pub phase: Phase,
@@ -313,9 +374,11 @@ pub struct World {
     pub lost: u32,
     pub mourned: bool,
     pub prep: Prep,
-    /// The boat launch: where it is, and which of `hunt::LAUNCHES` it is.
+    /// The boat launch: where it is, and which of its region's launches it is.
     pub launch: Vec2,
     pub launch_index: usize,
+    /// The region the map is of (M7).
+    pub region: Region,
     /// The part of the day the hunt began in, or prep's pick (M6); the clock
     /// moves it on (`daytime::part`).
     pub daytime: Part,
@@ -363,29 +426,44 @@ impl World {
         daytime::row(&self.tuning, daytime::part(self), species)
     }
 
+    /// An animal's row: its species' as the time of day has it now, and
+    /// enraged if it is (M7).
+    pub fn row_of(&self, animal: &Animal) -> animals::SpeciesTuning {
+        let mut row = self.row(animal.species);
+        if animal.enraged {
+            self.tuning.enraged.apply(&mut row);
+        }
+        row
+    }
+
+    /// The map of a region, the launch put at its launch `index` or its first.
+    fn put_in(&mut self, region: Region, index: usize) {
+        self.region = region;
+        self.map = Map::load::<Self>(region.map());
+        let (index, launch) = launch_of(&self.map, region, index);
+        self.launch_index = index;
+        self.launch = launch;
+        self.hunter.place(launch);
+    }
+
     /// A world from a seed, the bank kept, at prep or in the scenario `start`.
     pub fn begin(seed: u64, tuning: Tuning, bank: Bank, start: &str) -> World {
-        let map = Map::load::<Self>("clearing");
-        // A hunt and prep take the part of the day and the launch the bank
-        // last had picked; the scenarios run at the tuning's part, from the
-        // first launch, as M1 to M5 did.
-        let (daytime, launch_index) = if start == "prep" || start == "hunt" {
-            (bank.daytime, bank.launch.min(hunt::LAUNCHES.len() - 1))
+        // A hunt and prep take the region, the part of the day and the launch
+        // the bank last had picked, a region the reputation has not opened
+        // falling back to the shallows; the scenarios run in the shallows at
+        // the tuning's part, from the first launch, as M1 to M5 did.
+        let (region, daytime, launch_index) = if start == "prep" || start == "hunt" {
+            let region = if regions::open(&bank, &tuning.regions, bank.region) {
+                bank.region
+            } else {
+                Region::Shallows
+            };
+            (region, bank.daytime, bank.launch)
         } else {
-            (tuning.daytime.start, 0)
+            (Region::Shallows, tuning.daytime.start, 0)
         };
-        let launch_index = if hunt::launch_point(&map, launch_index).is_some() {
-            launch_index
-        } else {
-            0
-        };
-        let launch = hunt::launch_point(&map, launch_index).unwrap_or_else(|| {
-            let (cw, ch) = map.cell_size();
-            vec2(
-                (map.width() * cw) as f32 / 2.0,
-                (map.height() * ch) as f32 / 2.0,
-            )
-        });
+        let map = Map::load::<Self>(region.map());
+        let (launch_index, launch) = launch_of(&map, region, launch_index);
         let phase = if start == "prep" {
             Phase::Prep
         } else {
@@ -395,8 +473,9 @@ impl World {
         let mut world = World {
             rng: Rng::new(seed),
             hunter: Hunter::new(launch, &tuning.hunter),
-            arms: Arms::new(&tuning.weapons, bank.loadout),
-            prep: Prep::new(bank.loadout, daytime, launch_index),
+            arms: Arms::new(&tuning.weapons, tuning.revolver.rounds, bank.loadout),
+            prep: Prep::new(bank.loadout, daytime, region, launch_index),
+            tools: tools::Tools::new(&tuning.tools),
             tuning,
             ids: Ids::default(),
             phase,
@@ -415,6 +494,7 @@ impl World {
             mourned: false,
             launch,
             launch_index,
+            region,
             daytime,
             wind,
             tick: 0,
@@ -449,6 +529,24 @@ impl World {
         fresh.prev_input = *input;
         *self = fresh;
     }
+}
+
+/// Launch `index` of a region in its map, or its first if the map lacks it,
+/// and where its landing is.
+fn launch_of(map: &Map, region: Region, index: usize) -> (usize, Vec2) {
+    let index = if hunt::launch_point(map, region, index).is_some() {
+        index
+    } else {
+        0
+    };
+    let at = hunt::launch_point(map, region, index).unwrap_or_else(|| {
+        let (cw, ch) = map.cell_size();
+        vec2(
+            (map.width() * cw) as f32 / 2.0,
+            (map.height() * ch) as f32 / 2.0,
+        )
+    });
+    (index, at)
 }
 
 /// The hunter's plume: in the debug layer always, and in the window too while
@@ -507,6 +605,14 @@ impl Game for World {
             bytes: include_bytes!("../assets/clearing.map"),
         },
         AssetFile {
+            name: "bayou.map",
+            bytes: include_bytes!("../assets/bayou.map"),
+        },
+        AssetFile {
+            name: "blackwater.map",
+            bytes: include_bytes!("../assets/blackwater.map"),
+        },
+        AssetFile {
             name: "sounds.toml",
             bytes: include_bytes!("../assets/sounds.toml"),
         },
@@ -543,6 +649,7 @@ impl Game for World {
                     }
                     self.bank.daytime = self.prep.part;
                     self.bank.launch = self.prep.launch;
+                    self.bank.region = self.prep.region;
                     let loadout = self.bank.loadout;
                     // The hunt has the wind prep showed.
                     let wind = self.wind.clone();
@@ -550,6 +657,12 @@ impl Game for World {
                     self.wind = wind;
                     events.push(Event::Launched { loadout });
                     return;
+                }
+                // Another region picked: its map, and its first launch.
+                if self.prep.region != self.region {
+                    let region = self.prep.region;
+                    self.put_in(region, self.prep.launch);
+                    self.prep.launch = self.launch_index;
                 }
                 self.prev_input = *input;
                 return;
@@ -611,6 +724,7 @@ impl Game for World {
         }
         wind::toss(self, &pressed, events);
         weapons::step(self, input, &pressed, events);
+        tools::step(self, &pressed, events);
         animals::step(self, events);
         if self.hunter.dead {
             hunt::died(self, events);
@@ -643,6 +757,8 @@ impl Game for World {
         animals::draw_shadows(self, d);
         hunter::draw_shadow(&self.hunter, d);
         animals::draw(self, d);
+        tools::draw(self, d);
+        spear::draw(self, d);
         hunter::draw(&self.hunter, &self.arms, d);
         if !lit {
             weapons::draw(&self.arms, self.tick, d);
@@ -722,6 +838,9 @@ impl Game for World {
             return Err(format!("the hunter has {} steps of mud", self.hunter.mud));
         }
         hunt::check(self)?;
+        regions::check(self)?;
+        spear::check(self)?;
+        tools::check(self)?;
         daytime::check(self)?;
         tags::check(self)?;
         journal::check(self)?;

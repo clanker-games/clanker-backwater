@@ -298,7 +298,14 @@ fn lunge(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &mut V
             .hunter
             .take_hit(animal.charge_dir, ctx.hunter_tuning, events);
         if bit {
-            if ctx.hunter.dead {
+            if row.venom > 0 && !ctx.hunter.dead {
+                ctx.hunter.poison(row.venom, steps(row.venom_every));
+                events.push(Event::Envenomed {
+                    animal: animal.id,
+                    doses: row.venom,
+                });
+            }
+            if ctx.hunter.dead || row.hold <= 0.0 {
                 recover(animal, row, events);
             } else {
                 ctx.hunter.held_by = Some(animal.id);
@@ -317,7 +324,9 @@ fn lunge(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &mut V
 /// The hunter in its jaws, it rolls over and over; at the end of its `hold` it
 /// bites again and lets go. A hunter who rolls free first takes no second bite.
 fn death_roll(animal: &mut Animal, row: &SpeciesTuning, ctx: &mut Ctx, events: &mut Vec<Event>) {
-    animal.heading = wrap(animal.heading + SPIN * DT);
+    if row.spins {
+        animal.heading = wrap(animal.heading + SPIN * DT);
+    }
     if ctx.hunter.held_by != Some(animal.id) {
         recover(animal, row, events);
         return;
@@ -349,6 +358,8 @@ fn recover(animal: &mut Animal, row: &SpeciesTuning, events: &mut Vec<Event>) {
 pub fn frame(animal: &Animal) -> u32 {
     match animal.state {
         State::Dead => 3,
+        // The turtle holds on, jaws shut, with no roll.
+        State::DeathRoll if animal.species == crate::animals::Species::Turtle => 2,
         State::DeathRoll => {
             if (animal.timer / 5).is_multiple_of(2) {
                 3

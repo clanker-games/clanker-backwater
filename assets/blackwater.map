@@ -1,0 +1,62 @@
+# Blackwater (M7), the third region, open at 2,000 reputation: 60 by 38 cells.
+# Dense and wet: woods everywhere, with sloughs of shallows and two trails
+# winding through them, small clearings choked with brush, and black pools. No
+# long view, so the rifle's reach is cut short by the trees. Two launches, the
+# west creek and a creek from the north. Every animal here is enraged
+# (`tuning.toml`, `[regions.blackwater]`). Drawn by a script and kept by hand.
+
+map blackwater
+cell 16 16
+legend . = grass
+legend T = woods
+legend ~ = water
+legend , = shallows
+legend : = trail
+legend * = brush
+legend @ = grass + start
+legend d = grass + deer
+legend h = grass + hog
+legend G = water + gator
+legend L = boardwalk + launch
+legend r = grass + rabbit
+legend N = boardwalk + launch_north
+legend t = shallows + turtle
+legend c = grass + snake
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTT,~,TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTT,~,TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTT,N,TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,TTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,TTTTTTTT.*.TTTTTTTTTTTTTTTTTT
+,,,,,,,TTTTTTTTTTTTTTTTTTTTT,,,TTTTTTT.***.TTTTTTTTTTTTTTTTT
+~~~L,,,,,,,,TTTTTTTTTTTTTTT,,,,TTTTTT..:*...TTTTTTTTTTTTTTTT
+,,,,,,,,,,,,,,TTTTTTTTTTTTT,,,,TTTTTTT.::.rTTTTTTTTTTTTTTTTT
+TTTTT,,,,,,,,,,TTTTTTTTTTT,,,,TTTTTTTTT::.TTTTTTTTTTTTTTTTTT
+TTTTTTTT,,,,,,,,,TTTT,,,,,,,,,TTTTTTTTT::TTT,::,,T,,,TTTTTTT
+TTTTTTTT,,,,,,,,,,,T,,~~~~~,,,,,TTTTTTT::,,,,::,,~~~,,TTTTTT
+TTTTTTTT,,,TT,,,,::,,t~~G~~,,,,,,,,,T,,:c,,,,::,~~~~~,TTTTTT
+TTTTTTTT,,,TTTT,,::,,,~~~~~,,,,,,,,,,,,::,,,,,:,,~~~,,,,TTTT
+TTTTTTT,,,,TTTTTT::,c,,,,,,TTT,,,,,,,,,,,,,TTTT::t,,,,,,,,TT
+TTTTTTT,,,,TTTTTT:::TTTTTTTTTTTTTT,,,,,TTTTTTTT::TTT,,,,,,TT
+TTTTTTT,,,TTTTTTTT::TTTTTTTTTTTTTTTT,,TTTTTTTTT:::TTTT,,,,TT
+TTTTTTT,,,TTT...TT::TTTTTTTTTTTTTTTT,,TTTTTTTTTT:::TTTTTTTTT
+TTTTTTT,,,,T..@..T:::TTTTT..***TTTTT,,TTTTTTTTTTT::TTTTTTTTT
+TTTTTTT,,,,....*..T::::::::*****:TTT,,,TTTTT...:::::TTTTTTTT
+TTTTTTTT,,,,.h***TT:::::::::***h::::::,TTTT.h:d:::::TTTTTTTT
+TTTTTTTTT,,,T..*TTT::TTTT.......::::::,TTT..*:::.T:::TTTTTTT
+TTTTTTTTT,,,,TTTTTT::TTTTT.d...TTTTT,,TTTTT***..TTT::TTTTTTT
+TTTTTTTTT,,,,,TTTTT:::TTTTTTTTTTTTT,,,TTTTTT*..TTTT:::TTTTTT
+TTTTTTTTTT,,,,,TTTTT::TTTTTTTTTTTT,,,TTTTTTTTTTTTTTT::TTTTTT
+TTTTTTTTTTT::,,,,TTT::TTTTTTTTTTTT,,TTTTTTTTTTTTTTTT:::,TTTT
+TTTTTTTTTTT::,,,,,,,:::TTTTTTT,,,,,,,TTTTTTTTTTTTT,::::,TTTT
+TTTTTTTTTTT::,c,,,,,,::TT,,,,,,,,,,,,,,,,,,,TTT,,,,::,,,TTTT
+TTTTTTTTTT.::..,,,,,,::,,,,,,,,,,,,,,,~~~~~,T,,,,,,::,TTTTTT
+TTTTTTTTTT.::..TTT,,,::,,,,,,,,,TTT,,,~~G~~t,,,,,,.::..TTTTT
+TTTTTTTTTT..h..TTTTT,,,,,,,TTTTTTTTTT,~~~~~,,,,,,T.::r.TTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,TTT.....TTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

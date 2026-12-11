@@ -48,6 +48,8 @@ pub enum Note {
     DeathRoll,
     BreaksFree,
     Flank,
+    /// The cottonmouth's bite works slow (M7).
+    Venom,
 }
 
 impl Note {
@@ -57,8 +59,16 @@ impl Note {
     }
 }
 
-/// The pages, in the almanac's order: what teaches noise, scent, then the fights.
-pub const PAGES: [Species; 4] = [Species::Rabbit, Species::Deer, Species::Hog, Species::Gator];
+/// The pages, in the almanac's order: what teaches noise, scent, then the
+/// fights, M7's ambushers last.
+pub const PAGES: [Species; 6] = [
+    Species::Rabbit,
+    Species::Deer,
+    Species::Hog,
+    Species::Gator,
+    Species::Cottonmouth,
+    Species::Turtle,
+];
 
 /// What a species' page holds, in its order.
 pub fn page(species: Species) -> &'static [Note] {
@@ -98,6 +108,18 @@ pub fn page(species: Species) -> &'static [Note] {
             BreaksFree,
             Flank,
         ],
+        Species::Cottonmouth => &[Aware, React, Attack, StillAtShot, Gapes, Venom],
+        Species::Turtle => &[
+            Aware,
+            React,
+            Attack,
+            HearsSplash,
+            Gapes,
+            DeathRoll,
+            BreaksFree,
+            Armored,
+            Flank,
+        ],
     }
 }
 
@@ -109,6 +131,10 @@ pub struct Granddaddy {
     pub deer: Vec<Note>,
     pub hog: Vec<Note>,
     pub gator: Vec<Note>,
+    #[serde(default)]
+    pub cottonmouth: Vec<Note>,
+    #[serde(default)]
+    pub turtle: Vec<Note>,
 }
 
 impl Granddaddy {
@@ -118,6 +144,8 @@ impl Granddaddy {
             Species::Deer => &self.deer,
             Species::Hog => &self.hog,
             Species::Gator => &self.gator,
+            Species::Cottonmouth => &self.cottonmouth,
+            Species::Turtle => &self.turtle,
         }
     }
 }
@@ -229,10 +257,14 @@ pub fn words(species: Species, note: Note, row: &SpeciesTuning) -> &'static str 
         Note::Aware => "NOTICES YOU AT",
         Note::React => match species {
             Species::Hog => "SQUARES UP AT",
-            Species::Gator => "STALKS YOU AT",
+            _ if species.ambusher() => "STALKS YOU AT",
             _ => "RUNS FROM YOU AT",
         },
-        Note::Attack => "LUNGES AT",
+        Note::Attack => match species {
+            Species::Cottonmouth => "STRIKES AT",
+            Species::Turtle => "SNAPS AT",
+            _ => "LUNGES AT",
+        },
         Note::HeadDown if row.head_down_rings <= 0.0 => "SEES NOTHING WITH ITS HEAD DOWN",
         Note::HeadDown => "SEES LESS WITH ITS HEAD DOWN",
         Note::GoesForGood => "A SHOT SENDS IT OFF FOR GOOD",
@@ -249,10 +281,16 @@ pub fn words(species: Species, note: Note, row: &SpeciesTuning) -> &'static str 
         Note::Armored => "ITS HEAD IS ARMORED",
         Note::HearsSplash => "HEARS A SPLASH FROM FAR OFF",
         Note::StillAtShot => "GOES STILL AT A GUNSHOT",
-        Note::Gapes => "GAPES BEFORE IT LUNGES",
+        Note::Gapes => match species {
+            Species::Cottonmouth => "COILS AND GAPES WHITE FIRST",
+            Species::Turtle => "OPENS ITS BEAK BEFORE IT SNAPS",
+            _ => "GAPES BEFORE IT LUNGES",
+        },
+        Note::DeathRoll if species == Species::Turtle => "SNAPS AND HOLDS ON",
         Note::DeathRoll => "ROLLS YOU IN ITS JAWS",
         Note::BreaksFree => "A ROLL BREAKS ITS GRIP",
         Note::Flank => "ITS FLANK IS OPEN AFTER A LUNGE",
+        Note::Venom => "ITS BITE KEEPS HURTING AFTER",
     }
 }
 
@@ -345,7 +383,7 @@ pub fn watch(world: &mut World, first: usize, events: &mut Vec<Event>) {
                     seen.push((a.species, Note::FollowsScent, None));
                 } else if n.why == Why::Noise && n.kind == Some(NoiseKind::Shot) && a.hurried {
                     seen.push((a.species, Note::ShotBrings, None));
-                } else if a.species == Species::Gator && n.why == Why::Sight && n.full {
+                } else if a.species.ambusher() && n.why == Why::Sight && n.full {
                     seen.push((a.species, Note::React, Some(n.yards)));
                 }
             }
@@ -354,7 +392,7 @@ pub fn watch(world: &mut World, first: usize, events: &mut Vec<Event>) {
                     continue;
                 };
                 let n = a.notice;
-                let (warning, ring) = if a.species == Species::Gator {
+                let (warning, ring) = if a.species.ambusher() {
                     (Note::Gapes, Note::Attack)
                 } else {
                     (Note::SquaresUp, Note::React)
@@ -375,7 +413,17 @@ pub fn watch(world: &mut World, first: usize, events: &mut Vec<Event>) {
                 }
             }
             Event::BrokeFree => {
-                seen.push((Species::Gator, Note::BreaksFree, None));
+                let species = world
+                    .hunter
+                    .freed_from
+                    .and_then(|id| world.animal(id))
+                    .map_or(Species::Gator, |a| a.species);
+                seen.push((species, Note::BreaksFree, None));
+            }
+            Event::Envenomed { animal, .. } => {
+                if let Some(a) = shown(world, animal) {
+                    seen.push((a.species, Note::Venom, None));
+                }
             }
             Event::Hit { animal, .. } => {
                 let Some(a) = shown(world, animal) else {
@@ -396,7 +444,7 @@ pub fn watch(world: &mut World, first: usize, events: &mut Vec<Event>) {
             continue;
         }
         let row = world.tuning.species.of(a.species);
-        if a.state == State::Recover && a.timer == 0 && a.species != Species::Gator {
+        if a.state == State::Recover && a.timer == 0 && !a.species.ambusher() {
             let note = if a.stunned { Note::Stunned } else { Note::Open };
             seen.push((a.species, note, None));
         }
@@ -405,11 +453,11 @@ pub fn watch(world: &mut World, first: usize, events: &mut Vec<Event>) {
             && a.head_down
             && row.head_down_rings < 1.0
             && yards <= row.aware
-            && a.species != Species::Gator
+            && !a.species.ambusher()
         {
             seen.push((a.species, Note::HeadDown, None));
         }
-        if a.species == Species::Gator
+        if a.species.ambusher()
             && a.still == steps(row.calm)
             && a.notice.why == Why::Noise
             && a.notice.kind == Some(NoiseKind::Shot)
@@ -444,10 +492,22 @@ pub fn watch(world: &mut World, first: usize, events: &mut Vec<Event>) {
 
 /// The tab of the `i`th page, in the canvas.
 pub fn tab(i: usize) -> Rect {
-    let (w, gap) = (120.0, 8.0);
+    let (w, gap) = (96.0, 6.0);
     let x = (640.0 - (PAGES.len() as f32 * w + (PAGES.len() - 1) as f32 * gap)) / 2.0
         + i as f32 * (w + gap);
     Rect::new(x, 52.0, w, 24.0)
+}
+
+/// A page's name on its tab, short enough for it.
+fn tab_name(species: Species) -> &'static str {
+    match species {
+        Species::Cottonmouth => "SNAKE",
+        Species::Rabbit => "RABBIT",
+        Species::Deer => "DEER",
+        Species::Hog => "HOG",
+        Species::Gator => "GATOR",
+        Species::Turtle => "TURTLE",
+    }
 }
 
 /// The journal's keys, while it is open or to open it. True if the step was
@@ -521,7 +581,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.rect(rect, fill).tag("journal_tab", i as u32);
         d.rect_outline(rect, edge).tag("journal_tab", i as u32);
         let (known, all) = world.bank.journal.filled(tuning, *species);
-        let text = format!("{} {}/{}", species.name().to_uppercase(), known, all);
+        let text = format!("{} {}/{}", tab_name(*species), known, all);
         let color = if open { INK } else { CREAM };
         d.text(
             vec2(
@@ -559,7 +619,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
         y += 16.0;
     }
-    let hint = "ARROWS OR 1-4 TURN THE PAGE   ENTER OR 0 CLOSES";
+    let hint = "ARROWS OR 1-6 TURN THE PAGE   ENTER OR 0 CLOSES";
     say_small(
         d,
         vec2((w - hint.len() as f32 * 8.0) / 2.0, h - 30.0),

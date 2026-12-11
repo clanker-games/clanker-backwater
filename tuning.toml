@@ -101,7 +101,12 @@ knife_noise = 5.0
 rifle_rep = 1.0
 shotgun_rep = 2.5
 knife_rep = 5.0
+revolver_rep = 3.0
+spear_rep = 4.0
 clean_bonus = 1.25
+# The reputation the folks at the bar hand over the revolver and the spear at.
+revolver_at = 800
+spear_at = 1500
 trace_time = 0.12
 
 # Granddaddy's scoped rifle (M3): one bullet, far, loud, then the bolt. The
@@ -113,6 +118,52 @@ noise = 120.0
 bolt = 1.5
 scope_reach = 60.0
 scope_part = 1.0
+
+# The revolver (M7, src/revolver.rs): six rounds, loaded one at a time on `b`
+# or a pull on an empty gun, on the move and through a roll. A bullet flies
+# `range` yards, stopping at the first animal and at the woods.
+[revolver]
+rounds = 6
+load_time = 0.5
+fire_gap = 0.35
+damage = 2.5
+range = 30.0
+noise = 60.0
+
+# The fishing spear (M7, src/spear.rs): one, thrown `range` yards at `speed`
+# yards a second. It sticks in what it hits until `b` beside the animal or its
+# body pulls it out (`pull_noise`), and lies where it fell after a miss. An
+# animal that leaves takes it with it.
+[spear]
+damage = 4.0
+range = 20.0
+speed = 40.0
+noise = 10.0
+pull_noise = 3.0
+reach = 2.5
+throw_gap = 0.4
+
+# The supplies (M7, src/tools.rs), on 4, 5 and 6 in a hunt: how many of each a
+# hunt starts with. The bear trap springs on an animal charging within
+# `trap_reach` yards of its edge and holds it `trap_hold` seconds, open, and
+# never kills; quiet to set, loud sprung. The bait lasts `bait_time` seconds
+# and its plume is the hunter's own shape, carried down the wind; an animal
+# with a nose grazing in it walks up to it. The call is a noise of
+# `call_noise` yards thrown at the pointer up to `call_throw` yards.
+[tools]
+traps = 2
+baits = 2
+calls = 3
+trap_reach = 1.0
+trap_hold = 2.0
+set_noise = 3.0
+sprung_noise = 30.0
+bait_time = 120.0
+bait_scent = 1.0
+bait_noise = 3.0
+call_noise = 40.0
+call_throw = 30.0
+call_gap = 1.0
 
 # The hunt (M3): the loadout of a new game, the launch, taking a body.
 [hunt]
@@ -184,6 +235,8 @@ rabbit = ["goes_for_good"]
 deer = ["head_down", "goes_for_good"]
 hog = ["squares_up", "armored"]
 gator = ["hears_splash"]
+cottonmouth = ["venom"]
+turtle = ["death_roll"]
 
 [camera]
 lead = 12.0
@@ -223,7 +276,13 @@ beam_angle = 0.0
 lantern = 0.0
 eyeshine = 0.0
 rep = 1.0
-out = { deer = 3, hogs = 1, gators = 1, rabbits = 3 }
+out = { deer = 3, hogs = 1, gators = 1, rabbits = 3, cottonmouths = 1 }
+
+# The cottonmouth is cold at dawn and at night: a longer warning and a slower
+# lunge (design, "Conditions"). Likewise under [daytime.night.cottonmouth].
+[daytime.dawn.cottonmouth]
+telegraph = 0.2
+charge = 0.7
 
 [daytime.day]
 ambient = "#ffffff"
@@ -233,7 +292,7 @@ beam_angle = 0.0
 lantern = 0.0
 eyeshine = 0.0
 rep = 1.0
-out = { deer = 2, hogs = 1, gators = 1, rabbits = 3 }
+out = { deer = 2, hogs = 1, gators = 1, rabbits = 3, cottonmouths = 2 }
 
 [daytime.day.deer]
 bedded = true
@@ -252,7 +311,7 @@ beam_angle = 0.0
 lantern = 8.0
 eyeshine = 0.0
 rep = 1.0
-out = { deer = 3, hogs = 1, gators = 1, rabbits = 3 }
+out = { deer = 3, hogs = 1, gators = 1, rabbits = 3, cottonmouths = 1 }
 
 [daytime.night]
 ambient = "#283050"
@@ -262,7 +321,7 @@ beam_angle = 26.0
 lantern = 10.0
 eyeshine = 45.0
 rep = 1.25
-out = { deer = 2, hogs = 2, gators = 1, rabbits = 3 }
+out = { deer = 2, hogs = 2, gators = 1, rabbits = 3, cottonmouths = 1 }
 
 [daytime.night.hog]
 aggression = 0.15
@@ -271,6 +330,51 @@ wander = 2.0
 [daytime.night.gator]
 aware = 1.3
 react = 1.5
+
+[daytime.night.cottonmouth]
+telegraph = 0.2
+charge = 0.7
+
+# The regions (M7, src/regions.rs). `opens` is the reputation that opens one at
+# prep. `enraged` lists the species enraged there, those put down farther than
+# `deep` yards from the launch the hunt set out from (0: all of them). `out`,
+# where given, is who is out in each part of the day there, in place of the
+# part's own counts above (which are Cattail Shallows').
+[regions.shallows]
+opens = 0
+
+[regions.bayou]
+opens = 500
+enraged = ["hog"]
+deep = 90.0
+
+[regions.bayou.out]
+dawn = { deer = 2, hogs = 2, gators = 2, rabbits = 2, cottonmouths = 2, turtles = 2 }
+day = { deer = 2, hogs = 1, gators = 3, rabbits = 2, cottonmouths = 3, turtles = 3 }
+dusk = { deer = 2, hogs = 2, gators = 2, rabbits = 2, cottonmouths = 2, turtles = 2 }
+night = { deer = 1, hogs = 3, gators = 3, rabbits = 1, cottonmouths = 2, turtles = 2 }
+
+[regions.blackwater]
+opens = 2000
+enraged = ["deer", "hog", "gator", "rabbit", "cottonmouth", "turtle"]
+deep = 0.0
+
+[regions.blackwater.out]
+dawn = { deer = 1, hogs = 2, gators = 2, rabbits = 1, cottonmouths = 3, turtles = 2 }
+day = { deer = 1, hogs = 2, gators = 2, rabbits = 1, cottonmouths = 4, turtles = 3 }
+dusk = { deer = 1, hogs = 2, gators = 2, rabbits = 1, cottonmouths = 3, turtles = 2 }
+night = { deer = 0, hogs = 3, gators = 2, rabbits = 1, cottonmouths = 3, turtles = 2 }
+
+# An enraged animal (M7), over its species' row and the time of day's layer:
+# the design's numbers. react, recover, hp and rep are times; aggression plus;
+# its warning is never under telegraph_min seconds.
+[enraged]
+react = 1.5
+aggression = 0.2
+recover = 0.7
+hp = 1.3
+rep = 1.5
+telegraph_min = 0.25
 
 # `cash` is what an animal's meat and hide fetch at the launch, in dollars.
 # `body_time` is the seconds a body lies before the swamp takes it.
@@ -406,6 +510,8 @@ armor_front = 0.5
 flank = 2.0
 land_reach = 4.0
 hold = 1.0
+# The death roll spins the hunter (M7: the turtle's hold does not).
+spins = true
 
 # The swamp rabbit (M4): a plant eater that teaches noise. Quick to hear, slow
 # to smell, and its bolting (`stampede`) is a small noise that can put up a deer
@@ -451,3 +557,92 @@ armor_front = 1.0
 flank = 1.0
 land_reach = 0.0
 hold = 0.0
+
+# The cottonmouth (M7): an ambusher on the banks, coiled in the grass and the
+# mud by the water with only its head up. Its lunge is short and quick, and its
+# bite is venom: one hit at once and `venom` more, one each `venom_every`
+# seconds after, which no roll stops. Cold at dawn and at night (above).
+[species.cottonmouth]
+hearing = 0.5
+splash = 1.0
+scent = 0.0
+upwind = 0.0
+aware = 8.0
+react = 5.0
+attack = 2.5
+aggression = 0.9
+hp = 2.0
+rep = 25
+cash = 40
+tag = 60
+tag_rep = 0
+telegraph = 0.4
+recover = 1.2
+stun = 0.0
+walk = 0.6
+trot = 1.5
+run = 3.0
+charge = 14.0
+overshoot = 0.5
+radius = 1.0
+head_down_rings = 1.0
+graze = [4.0, 9.0]
+look = [1.0, 2.0]
+alert_time = 1.0
+calm = 5.0
+flee_time = 0.0
+investigate_time = 0.0
+turn = 4.0
+wander = 2.0
+stampede = 0.0
+stampede_every = 0.5
+squeal = 0.0
+armor_front = 1.0
+flank = 1.0
+land_reach = 8.0
+hold = 0.0
+venom = 1
+venom_every = 4.0
+
+# The snapping turtle (M7): an ambusher in the shallows. It snaps and holds on
+# (`hold` seconds, no spin) unless rolled away from, then bites again and lets
+# go, as the gator's death roll does.
+[species.turtle]
+hearing = 0.4
+splash = 1.5
+scent = 0.0
+upwind = 0.0
+aware = 6.0
+react = 3.0
+attack = 1.5
+aggression = 0.8
+hp = 8.0
+rep = 20
+cash = 30
+tag = 50
+tag_rep = 0
+telegraph = 0.5
+recover = 1.5
+stun = 0.0
+walk = 0.5
+trot = 1.0
+run = 2.0
+charge = 10.0
+overshoot = 0.5
+radius = 1.5
+head_down_rings = 1.0
+graze = [4.0, 9.0]
+look = [1.0, 2.0]
+alert_time = 1.0
+calm = 5.0
+flee_time = 0.0
+investigate_time = 0.0
+turn = 3.0
+wander = 2.0
+stampede = 0.0
+stampede_every = 0.5
+squeal = 0.0
+armor_front = 0.5
+flank = 2.0
+land_reach = 2.0
+hold = 1.5

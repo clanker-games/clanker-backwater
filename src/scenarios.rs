@@ -78,7 +78,9 @@ pub fn build(world: &mut World, name: &str) {
             if name == "hunt" {
                 let launch = world.launch;
                 world.hunter.place(launch);
-                let angle = crate::hunt::LAUNCHES
+                let angle = world
+                    .region
+                    .launches()
                     .get(world.launch_index)
                     .map_or(0.0, |launch| launch.angle);
                 world.hunter.aim = angle;
@@ -91,14 +93,17 @@ pub fn build(world: &mut World, name: &str) {
                 (Species::Hog, "hog"),
                 (Species::Gator, "gator"),
                 (Species::Rabbit, "rabbit"),
+                (Species::Cottonmouth, "snake"),
+                (Species::Turtle, "turtle"),
             ] {
                 let want = out.of(species) as usize;
                 let row = world.row(species);
                 let spawns: Vec<Cell> = world.map.spawns_of(spawn).collect();
                 for i in 0..want {
                     // A bedded animal lies up in the brush; past the map's
-                    // spawns the rest graze somewhere in the open. The gator
-                    // has its one place in the pond.
+                    // spawns the rest graze somewhere in the open, the snake
+                    // and the turtle by the water. A gator past the map's
+                    // spawns is not put down.
                     let at = if row.bedded {
                         haunt(world, species)
                     } else if let Some(cell) = spawns.get(i) {
@@ -161,14 +166,21 @@ pub fn build(world: &mut World, name: &str) {
     }
 }
 
-/// Adds an animal grazing at `at`, facing a random way; its index.
+/// Adds an animal grazing at `at`, facing a random way; its index. In a hunt,
+/// it is enraged if the region has it so there (M7).
 pub fn add(world: &mut World, species: Species, at: Vec2) -> usize {
     let id = world.ids.next_id();
     let heading = world
         .rng
         .range_f32(-std::f32::consts::PI, std::f32::consts::PI);
-    let row = &world.row(species);
+    let enraged = crate::regions::enraged(world, species, at);
+    let mut row = world.row(species);
+    if enraged {
+        world.tuning.enraged.apply(&mut row);
+    }
+    let row = &row;
     let mut animal = Animal::new(id, species, at, heading, row);
+    animal.enraged = enraged;
     animal.head_in = steps(world.rng.range_f32(row.graze[0], row.graze[1]));
     world.animals.push(animal);
     world.animals.len() - 1
@@ -243,6 +255,13 @@ pub fn refill(world: &mut World, events: &mut Vec<Event>) {
 /// Where an animal of a species goes to be, picked at random: a brush cell
 /// for one bedded by the time of day (M6), a grass cell for any other.
 fn haunt(world: &mut World, species: Species) -> Option<Vec2> {
+    match species {
+        Species::Turtle => return cell_of(world, "shallows"),
+        Species::Cottonmouth => {
+            return cell_of(world, "mud").or_else(|| cell_of(world, "shallows"));
+        }
+        _ => {}
+    }
     if world.row(species).bedded
         && let Some(at) = cell_of(world, "brush")
     {

@@ -80,7 +80,13 @@ pub fn step(world: &mut World, pressed: &Input, events: &mut Vec<Event>) {
 /// How far a bullet from `from` along `dir` flies: its range, or less where it
 /// meets the woods or the map's edge.
 pub fn flight(world: &World, from: Vec2, dir: Vec2) -> f32 {
-    let range = yd(world.tuning.rifle.range);
+    flight_to(world, from, dir, world.tuning.rifle.range)
+}
+
+/// How far anything flying from `from` along `dir` goes, out to `range`
+/// yards: less where it meets the woods or the map's edge.
+pub fn flight_to(world: &World, from: Vec2, dir: Vec2, range: f32) -> f32 {
+    let range = yd(range);
     let area = world.map_rect();
     let stride = 2.0;
     let mut at = 0.0;

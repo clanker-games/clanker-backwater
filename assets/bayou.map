@@ -1,0 +1,66 @@
+# Cypress Bayou (M7), the second region, open at 500 reputation: 60 by 38
+# cells of 16 pixels, as the clearing. Water everywhere: shallows round grassy
+# hummocks, with deep channels and pools between, so a roll or a run is a splash
+# and the gators listen. Cypress islands of woods stand in it. A boardwalk crosses
+# the middle hummocks; fords of shallows cross the north channel. Three
+# launches: the west creek, a creek from the north and one from the south.
+# Spawns as the clearing's, and the turtle's and the snake's (M7). The kinds are
+# declared in `clearing.map`. Drawn by a script and kept by hand from here.
+
+map bayou
+cell 16 16
+legend . = grass
+legend T = woods
+legend ~ = water
+legend , = shallows
+legend % = mud
+legend * = brush
+legend = = boardwalk
+legend @ = grass + start
+legend d = grass + deer
+legend h = grass + hog
+legend G = water + gator
+legend L = boardwalk + launch
+legend r = grass + rabbit
+legend N = boardwalk + launch_north
+legend S = boardwalk + launch_south
+legend t = shallows + turtle
+legend c = grass + snake
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTT~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTT~TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+TTTT,T,TT,TTTTT,TT,,,T,T,TTTT~T,,T,TTT,TT,TT,,T,,,,T,TT,TTTT
+TTT,,,...,,,,,,,,,,,,,,,,,..,N.,,,,,,,,,,,,,,,,,,,,...,,,,TT
+TT,,,.c...,,,,,,,,,,,,,,,..r,,,,,,,,,,,,,,,,,,,,,,...c.,,,TT
+TT,,...,,,.,,,,,,,,,,,,,,,..,,,,,,,,TTTT,,,,,,,,,.,,....,TTT
+TT,,,..,,.,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,.%%,,,TT
+TT,,,,%,,,,,,,,,,,,,,,~~~~,,,,,,,,,,,,,,,,,,,,,,,,,,..,,,TTT
+TT~~~~,,,,,,,,,,,,,~~~~~~~~~,,,,,,,,,,,,,,~~~~,,,,,,,,,,,,TT
+TT~~~~~,,~~~,,,~~~~~~~~,,~~~,,,,,,,,,,~~~~~~~~~~~,,,,,,,,,TT
+TTT,,~~,,~~~~~~~G~~~,,,,,,,~,,~~,,~~~~~~~~~,,~~~~~,,~,,,,,TT
+TT,,,,,,,,,~~~~~,,,,,,,,,,,,,,~~~~~~~~~,,,,,,,,,~~,,~~~~,,TT
+TT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~,,,,,,,,,,,,,,,,,~~~~~~TT
+TTT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~TT
+TTT,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT
+TTT,,,,,,,...%%,,TTTTT,,,,,,,,,,,,,,,,,TTT,,,,.....,,,,,,TTT
+TTT,,,,,.........,TTT,,,,,,...%...,,,,TTTTT,.....***.,,,,,TT
+TTT,,,,...d....r.%,,,,,,,,.......%.,,,,TTT,%...r*****.,,,TTT
+TTT,,,,...........,,,,,,,,.....d...,,,,,,,,......***.%,,,,TT
+~~~~L,......@.....========.........========............,,TTT
+TT,,,,,.***.......,,,,,,,,......*..,,,,,,,,...d.......,,,,TT
+TT,,,,,*****.h..c.,,,,,,,,.....***.,,,,,,,,.%....h..%.,,,,TT
+TTT,,,,,***...%.%,,,,,,,,,,...%.*.,c,,,,t,,,%........,,,,TTT
+TTT,,,,,,,.....,,,,~~~~~~~,,,,,,,,,,,,,,,,,,,,%....TTT,,,,TT
+TT,,,TTT,,,,,,,,,t~~~~~~~~~TTT,,,,,,,,,,,,,,,~,,,,TTTTT,,TTT
+TTT,TTTTT,,,,,,,,,~~~~~~~~TTTTT,,,,,,,,,,,~~~~~~~,,TTT,,,TTT
+TTT,,TTT,,,,,,,,,~~~~~G~~~~TTT,,,,,,,,,,,,~~~~~~~,,,,,,,,TTT
+TT,,,,,,,,,,,,,,,,~~~~~~~~~,,,,,,,,,,,,,,~~~~G~~~~,,,,,,,TTT
+TTT,,,,,,~~~,,,,,,~~~~~~~~~,,,,,,,,.,,,,,,~~~~~~~,,,,,,,,TTT
+TTT,,,,,~~~~~,,,,,,~~~~~~~,,,,,,.%..%..,,,~~~~~~~,t,,,,,,,TT
+TT,,,,,~~~~~~~,,,,,,,,,,,,,,,,,,......%,,,,,,~,,,,,,,,,,,,TT
+TT,,,,,,~~~~~,,,,,,,,,,,,,t,,,,...h....%,,,,,,,,,,,,,,,,,,TT
+TT,,,,,,,~~~,,TTT,,,,,,,,,,,,,,,......%,,,,,,,,,,,,,,,,,,TTT
+TT,,,,,,,,,,,TTTTT,,,,,,,,,,,,,,..%....,,,,,,,,,,,,,,,,,,,TT
+TT,,,,,,,,,,,,TTT,,,,,,,,,,,,,,,,,,%,,,,,S,,,,,,,,,,,,,,,,TT
+TTTTT,TTTTTTTTTTT,,TTTTT,,TTTTTT,TT,,T,T,~,,TTT,,,TT,,,,,,TT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~TTTTTTTTTTTTTTTTTT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~TTTTTTTTTTTTTTTTTT

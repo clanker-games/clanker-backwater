@@ -354,7 +354,10 @@ fn enter_opens_the_journal_in_a_hunt_and_the_swamp_waits_until_it_closes() {
     let mut list = DrawList::new();
     world.draw(&mut list);
     assert!(list.tagged("journal").count() > 0);
-    assert_eq!(list.tagged("journal_tab").count() % 4, 0);
+    assert_eq!(
+        list.tagged("journal_tab").count() % backwater::journal::PAGES.len(),
+        0
+    );
     assert!(list.tagged("journal_granddaddy").count() > 0);
     assert!(list.tagged("journal_blank").count() > 0);
 

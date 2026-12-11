@@ -37,6 +37,12 @@ v0.3, dated today, and commits nothing. -->
 - Pick the time of day before you launch: dawn, midday, dusk or night, and the day goes on while you hunt. Deer feed at dawn and dusk; at midday they lie up in the brush and bolt at the least thing, and the gator suns itself on the bank. At night the hogs come out bold, the gator hunts from the water, and every kill is worth more.
 - Night is dark: your lamp lights a little round you and a beam the way you aim, the boat has a lantern, and eyes shine back at you out of the dark.
 - Three boat launches to pick from at prep: the west creek, the north slough and the south bend.
+- Two new places to hunt, opened by your reputation: Cypress Bayou at 500, all water and hummocks, and Blackwater at 2,000, thick woods and narrow channels.
+- Enraged animals: scarred, quicker to notice you, quicker to fight, harder to kill and worth half again. Hogs deep in the Bayou are enraged, and everything in Blackwater is.
+- The cottonmouth coils and gapes white before it strikes, and its bite hurts again a few seconds later. It is slow on cold mornings and at night.
+- The snapping turtle opens its beak, then snaps and holds on. Roll to break free.
+- The revolver at 800 reputation: six quick rounds, loaded one at a time even on the move. The spear at 1,500: throw it, then pull it out of what it hit or pick it up where it fell.
+- Each hunt you carry two traps, two baits and three calls: 4 sets a trap that holds a charging animal for a moment, 5 puts down bait that draws grazers from downwind, and 6 throws a call that animals come to look at.
 
 ## Interface
 
@@ -44,6 +50,6 @@ v0.3, dated today, and commits nothing. -->
 - A prep screen with your reputation, cash and hunts, and a screen at home with what each hunt brought in. An arrow points back to the boat when it is off screen. The game saves when you get home and when you die.
 - The prep screen tells you the hunt's wind before you launch, and a timer under your stamina shows how long your mud lasts.
 - Prep shows a small map of the clearing with its launches and the wind. Pick the time of day with the left and right arrows and the launch with up and down, or click them. The time of day shows at the top of the screen during a hunt.
-- Buy tags at prep with 4 and 5 or a click. Open the journal with Enter during a hunt or 0 anywhere; the swamp waits while you read. Turn pages with the arrows, the wheel or 1 to 4.
+- Buy tags at prep with the digits after your weapons' or a click. Pick the region at prep with a click. Open the journal with Enter during a hunt or 0 anywhere; the swamp waits while you read. Turn pages with the arrows, the wheel or 1 to 6.
 
 ## Fixes

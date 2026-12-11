@@ -1,5 +1,7 @@
 //! The arms: the loadout of two picked at prep, the shotgun and the knife here,
-//! the rifle in `rifle.rs` (design, "Weapons and tools").
+//! the rifle in `rifle.rs`, and M7's revolver and spear in `revolver.rs` and
+//! `spear.rs` (design, "Weapons and tools"). The revolver and the spear are
+//! the bar's to hand over, at `revolver_at` and `spear_at` reputation.
 //!
 //! The left button attacks with what is in hand; `1` takes the loadout's first
 //! weapon, `2` its second, and the wheel swaps them.
@@ -27,19 +29,30 @@ pub enum Weapon {
     Rifle,
     Shotgun,
     Knife,
+    /// M7's.
+    Revolver,
+    Spear,
 }
 
 impl Weapon {
-    /// Every weapon so far, loudest first: the order of the prep screen's cards
-    /// and of a loadout.
-    pub const ALL: [Weapon; 3] = [Weapon::Rifle, Weapon::Shotgun, Weapon::Knife];
+    /// Every weapon, loudest first: the order of the prep screen's cards and
+    /// of a loadout.
+    pub const ALL: [Weapon; 5] = [
+        Weapon::Rifle,
+        Weapon::Shotgun,
+        Weapon::Revolver,
+        Weapon::Spear,
+        Weapon::Knife,
+    ];
 
     /// How loud it is, the order a kill's multiplier is taken in.
     pub fn rank(self) -> u32 {
         match self {
             Weapon::Knife => 0,
-            Weapon::Shotgun => 1,
-            Weapon::Rifle => 2,
+            Weapon::Spear => 1,
+            Weapon::Revolver => 2,
+            Weapon::Shotgun => 3,
+            Weapon::Rifle => 4,
         }
     }
 
@@ -56,8 +69,24 @@ impl Weapon {
             Weapon::Rifle => "RIFLE",
             Weapon::Shotgun => "SHOTGUN",
             Weapon::Knife => "KNIFE",
+            Weapon::Revolver => "REVOLVER",
+            Weapon::Spear => "SPEAR",
         }
     }
+}
+
+/// The weapons owned at a reputation, loudest first: the rifle, the shotgun
+/// and the knife from the start, the revolver and the spear once the bar has
+/// handed them over.
+pub fn owned(rep: u32, tuning: &WeaponsTuning) -> Vec<Weapon> {
+    Weapon::ALL
+        .into_iter()
+        .filter(|weapon| match weapon {
+            Weapon::Revolver => rep >= tuning.revolver_at,
+            Weapon::Spear => rep >= tuning.spear_at,
+            _ => true,
+        })
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -96,7 +125,12 @@ pub struct WeaponsTuning {
     pub rifle_rep: f32,
     pub shotgun_rep: f32,
     pub knife_rep: f32,
+    pub revolver_rep: f32,
+    pub spear_rep: f32,
     pub clean_bonus: f32,
+    /// The reputation the bar hands over the revolver and the spear at (M7).
+    pub revolver_at: u32,
+    pub spear_at: u32,
     /// Seconds a shot's trace and a blade's arc are drawn.
     pub trace_time: f32,
 }
@@ -107,6 +141,8 @@ impl WeaponsTuning {
             Weapon::Rifle => self.rifle_rep,
             Weapon::Shotgun => self.shotgun_rep,
             Weapon::Knife => self.knife_rep,
+            Weapon::Revolver => self.revolver_rep,
+            Weapon::Spear => self.spear_rep,
         }
     }
 }
@@ -152,11 +188,15 @@ pub struct Arms {
     /// Looking through the rifle's scope, and the pixels it slides the view.
     pub scoped: bool,
     pub scope: Vec2,
+    /// The revolver's rounds in the cylinder (M7).
+    pub rounds: u32,
+    /// Where the one spear is (M7).
+    pub spear: crate::spear::Spear,
 }
 
 impl Arms {
     /// The arms of a hunt with `loadout`, the first in hand.
-    pub fn new(tuning: &WeaponsTuning, loadout: [Weapon; 2]) -> Arms {
+    pub fn new(tuning: &WeaponsTuning, rounds: u32, loadout: [Weapon; 2]) -> Arms {
         Arms {
             loadout,
             held: loadout[0],
@@ -171,6 +211,8 @@ impl Arms {
             bolt: 0,
             scoped: false,
             scope: Vec2::ZERO,
+            rounds,
+            spear: crate::spear::Spear::InHand,
         }
     }
 }
@@ -208,6 +250,12 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
 
     crate::rifle::bolt(world, events);
     crate::rifle::scope(world, input);
+    // The spear flies on, and is lost with an animal that goes, whatever is in
+    // hand; the revolver loads on the move, through a roll too.
+    crate::spear::fly(world, events);
+    if world.arms.held == Weapon::Revolver {
+        crate::revolver::load(world, pressed, events);
+    }
     let arms = &mut world.arms;
     if world.hunter.rolling() || world.hunter.held_by.is_some() {
         arms.thrust_wind = 0;
@@ -245,6 +293,8 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
                 }
             }
         }
+        Weapon::Revolver => crate::revolver::step(world, pressed, events),
+        Weapon::Spear => crate::spear::step(world, pressed, events),
         Weapon::Knife => {
             if arms.thrust_wind > 0 {
                 arms.thrust_wind -= 1;

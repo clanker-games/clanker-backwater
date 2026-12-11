@@ -373,7 +373,8 @@ fn every_launch_is_on_the_map_and_its_hunt_starts_there_facing_away_from_the_wat
         assert_eq!(daytime::part(&world), Part::Night);
         assert_eq!(world.bank.daytime, Part::Night);
         assert_eq!(world.bank.launch, index);
-        let at = hunt::launch_point(&world.map, index).unwrap();
+        let at =
+            hunt::launch_point(&world.map, backwater::regions::Region::Shallows, index).unwrap();
         assert_eq!(world.launch, at, "{}", launch.name);
         assert!(world.hunter.pos().distance(at) < 2.0, "{}", launch.name);
         // Ahead of the hunter is dry ground; behind, the creek and the boat.

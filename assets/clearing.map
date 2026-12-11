@@ -9,7 +9,10 @@
 # the pond, so the gator cannot either. Two more creeks (M6) come in, from the
 # north edge beside the trail and from the south edge west of the mud, each to
 # a landing of its own (launch_north, launch_south); prep picks one. Spawns: the hunter's start for the
-# scenarios, the launch, the deer, the hog, the gator and the rabbits (M4). Each kind's noise and speed are in `tuning.toml`'s `[terrain]`.
+# scenarios, the launch, the deer, the hog, the gator, the rabbits (M4) and
+# two cottonmouths on the pond's east and south banks (M7). This is the first
+# region, Cattail Shallows; `bayou.map` and `blackwater.map` are the others,
+# and use the kinds declared here. Each kind's noise and speed are in `tuning.toml`'s `[terrain]`.
 
 kind grass
 kind woods solid
@@ -53,6 +56,7 @@ legend L = boardwalk + launch
 legend r = grass + rabbit
 legend N = boardwalk + launch_north
 legend S = boardwalk + launch_south
+legend c = grass + snake
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTT....TTTTTTTTTTTTTTTTTTT~~..TTTTTTTTTTTTTT...TTT
@@ -79,14 +83,14 @@ TTT...............................:..,,,,,,,~~~~,,,,.......T
 TT................................:..,,,,,,~~~~~~~~,,.....TT
 TT..........*******...............:=========~~~~~~~~,.....TT
 TTT.........**TTT**..................,,,,,~~~~~~~~~~,,....TT
-TTT.........**TTT**..................,,,,,~~~~~~~~~~~,,...TT
+TTT.........**TTT**..................,,,,,~~~~~~~~~~~,,c..TT
 TTTT........**TTT**.................h...,,~~~~~~~~G~~~,,,.TT
 TTTT........*******....................,,~~~~~~~~~~~~~~~,.TT
 TTT..............................%%%%%,,~~~~~~~~~~~~~~~~,,TT
 TTT.............................%%%%%%,,,~~~~~~~~~~~~~,,,TTT
 TTT...................r........%%%%%%,,,,,,~~~~~~,,,,,,,TTTT
 TTTT.......................S=.%%%%%%%%%,,,,,,,,,,,,,,,,,TTTT
-TTTT.......................~~.%%%%%%%%%%.,,,,,,,,,,.....TTTT
+TTTT.......................~~.%%%%%%%%%%.,,,,,,,,,,..c..TTTT
 TTTTT...............TTTT...~~........TTTT...............TTTT
 TTTTTTT.......TTTTTTTTTTT..~~.......TTTTTTTTTTTT......TTTTTT
 TTTTTTTT....TTTTTTTTTTTTTT.~~TTTT..TTTTTTTTTTTTTT....TTTTTTT

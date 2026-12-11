@@ -36,10 +36,21 @@ pub enum Species {
     Gator,
     /// The swamp rabbit (M4): a plant eater like the deer, small and jumpy.
     Rabbit,
+    /// The cottonmouth and the snapping turtle (M7): ambushers, as the gator
+    /// is, by the water's edge.
+    Cottonmouth,
+    Turtle,
 }
 
 impl Species {
-    pub const ALL: [Species; 4] = [Species::Deer, Species::Hog, Species::Gator, Species::Rabbit];
+    pub const ALL: [Species; 6] = [
+        Species::Deer,
+        Species::Hog,
+        Species::Gator,
+        Species::Rabbit,
+        Species::Cottonmouth,
+        Species::Turtle,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -47,7 +58,18 @@ impl Species {
             Species::Hog => "hog",
             Species::Gator => "gator",
             Species::Rabbit => "rabbit",
+            Species::Cottonmouth => "cottonmouth",
+            Species::Turtle => "turtle",
         }
+    }
+
+    /// Whether it lies in wait by the water and thinks as the gator does
+    /// (`gator.rs`): the gator, the cottonmouth and the turtle.
+    pub fn ambusher(self) -> bool {
+        matches!(
+            self,
+            Species::Gator | Species::Cottonmouth | Species::Turtle
+        )
     }
 }
 
@@ -120,8 +142,19 @@ pub struct SpeciesTuning {
     /// animal has 0 and never enters the deep water.
     pub land_reach: f32,
     /// Seconds a bite holds the hunter in the death roll before its second
-    /// bite: the gator's.
+    /// bite: the gator's, and the turtle's grip (M7). 0 holds nothing.
     pub hold: f32,
+    /// Whether its hold rolls over and over, as the gator's does; the turtle
+    /// only hangs on.
+    #[serde(default)]
+    pub spins: bool,
+    /// The cottonmouth's venom (M7): hits its bite does, slowly, one each
+    /// `venom_every` seconds after it. 0 is no venom, and the bite is a plain
+    /// hit.
+    #[serde(default)]
+    pub venom: u32,
+    #[serde(default)]
+    pub venom_every: f32,
     /// Ways of acting a variant switches on (`daytime.rs`, M6): lying up in
     /// cover and not wandering; the gator out on the bank in the sun; running
     /// at what would only put it on alert. Off in every row as it stands.
@@ -140,6 +173,8 @@ pub struct SpeciesTable {
     pub hog: SpeciesTuning,
     pub gator: SpeciesTuning,
     pub rabbit: SpeciesTuning,
+    pub cottonmouth: SpeciesTuning,
+    pub turtle: SpeciesTuning,
     /// Seconds a body stays in the clearing.
     pub body_time: f32,
 }
@@ -151,6 +186,19 @@ impl SpeciesTable {
             Species::Hog => &self.hog,
             Species::Gator => &self.gator,
             Species::Rabbit => &self.rabbit,
+            Species::Cottonmouth => &self.cottonmouth,
+            Species::Turtle => &self.turtle,
+        }
+    }
+
+    pub fn of_mut(&mut self, species: Species) -> &mut SpeciesTuning {
+        match species {
+            Species::Deer => &mut self.deer,
+            Species::Hog => &mut self.hog,
+            Species::Gator => &mut self.gator,
+            Species::Rabbit => &mut self.rabbit,
+            Species::Cottonmouth => &mut self.cottonmouth,
+            Species::Turtle => &mut self.turtle,
         }
     }
 }
@@ -263,6 +311,10 @@ pub struct Animal {
     /// The part of its last blow that landed: under 1 on armor, over 1 on an
     /// open flank.
     pub struck: f32,
+    /// Enraged (M7, `regions.rs`): deep in a region, its row under the
+    /// `enraged` variant, scarred and muddy to look at.
+    #[serde(default)]
+    pub enraged: bool,
 }
 
 /// A kill: the reputation it earned, by the loudest weapon of its encounter,
@@ -309,6 +361,7 @@ impl Animal {
             sniffing: false,
             notice: Notice::default(),
             struck: 1.0,
+            enraged: false,
         }
     }
 
@@ -656,8 +709,16 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         bursts,
         tick: *tick,
     };
+    let mut angry = rows.clone();
+    for species in Species::ALL {
+        tuning.enraged.apply(angry.of_mut(species));
+    }
     for animal in animals.iter_mut() {
-        let row = rows.of(animal.species);
+        let row = if animal.enraged {
+            angry.of(animal.species)
+        } else {
+            rows.of(animal.species)
+        };
         if animal.state == State::Dead {
             animal.timer += 1;
             continue;
@@ -672,7 +733,9 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
         match animal.species {
             Species::Deer | Species::Rabbit => deer::think(animal, &sensed, row, &mut ctx, events),
             Species::Hog => hog::think(animal, &sensed, row, &mut ctx, events),
-            Species::Gator => gator::think(animal, &sensed, row, &mut ctx, events),
+            Species::Gator | Species::Cottonmouth | Species::Turtle => {
+                gator::think(animal, &sensed, row, &mut ctx, events)
+            }
         }
         run_noise(animal, row, &mut ctx);
     }
@@ -722,7 +785,7 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
     let hunter_pos = world.hunter.pos();
     let hurts = world.hunter.hurts;
     let tick = world.tick;
-    let row = world.row(world.animals[index].species);
+    let row = world.row_of(&world.animals[index]);
     let daytime_rep = crate::daytime::rep(world);
     let clean_bonus = world.tuning.weapons.clean_bonus;
     let species = world.animals[index].species;
@@ -800,7 +863,7 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
             }
             world.noises.animal(id, pos, row.squeal, NoiseKind::Squeal);
         }
-        Species::Gator => {
+        Species::Gator | Species::Cottonmouth | Species::Turtle => {
             // It holds its ground and turns on what hurt it.
             if matches!(animal.state, State::Graze | State::Alert) {
                 animal.target = hunter_pos;
@@ -842,7 +905,7 @@ fn frame(animal: &Animal) -> u32 {
             State::SquareUp | State::Charge => 1,
             _ => 0,
         },
-        Species::Gator => gator::frame(animal),
+        Species::Gator | Species::Cottonmouth | Species::Turtle => gator::frame(animal),
         Species::Rabbit => match animal.state {
             State::Dead => 3,
             State::Flee => 2,
@@ -854,8 +917,8 @@ fn frame(animal: &Animal) -> u32 {
 
 pub fn draw_shadows(world: &World, d: &mut DrawList) {
     for animal in &world.animals {
-        // A gator under the water casts none.
-        if animal.species == Species::Gator && animal.head_down {
+        // An ambusher under the water casts none.
+        if animal.species.ambusher() && animal.head_down {
             continue;
         }
         d.sprite(animal.species.name(), animal.pos + vec2(2.0, 3.0))
@@ -883,6 +946,23 @@ pub fn draw(world: &World, d: &mut DrawList) {
             .frame(frame(animal))
             .rotate(animal.heading)
             .tag(animal.species.name(), animal.id);
+        if animal.enraged {
+            // Scarred and muddy: a shade darker all over, and a scar.
+            d.sprite(animal.species.name(), pos)
+                .frame(frame(animal))
+                .rotate(animal.heading)
+                .blend(Blend::Darker)
+                .tag("enraged", animal.id);
+            let face = animal.facing();
+            let side = face.perpendicular();
+            let mid = pos - face * 2.0;
+            d.line(
+                mid - side * 3.0 - face * 2.0,
+                mid + side * 3.0 + face * 2.0,
+                Color::hex(0xd4594a),
+            )
+            .tag("scar", animal.id);
+        }
     }
 }
 
@@ -914,7 +994,7 @@ pub fn draw_rings(world: &World, d: &mut DrawList) {
         if !animal.alive() {
             continue;
         }
-        let row = &world.row(animal.species);
+        let row = &world.row_of(animal);
         let scale = if animal.state == State::Graze && animal.head_down {
             row.head_down_rings
         } else {
@@ -950,7 +1030,7 @@ pub fn draw_rings(world: &World, d: &mut DrawList) {
 /// What must never be true of the animals.
 pub fn check(world: &World) -> Result<(), String> {
     for animal in &world.animals {
-        let row = &world.row(animal.species);
+        let row = &world.row_of(animal);
         let name = animal.species.name();
         if !animal.pos.x.is_finite() || !animal.pos.y.is_finite() {
             return Err(format!("{name} {} is at no place", animal.id));
@@ -963,13 +1043,13 @@ pub fn check(world: &World) -> Result<(), String> {
                 steps(row.telegraph)
             ));
         }
-        if animal.species == Species::Gator {
+        if matches!(animal.species, Species::Gator | Species::Turtle) {
             let ground = crate::terrain::Ground::at(&world.map, animal.pos);
             let ashore = !ground.wet()
                 && !crate::terrain::near_water(&world.map, animal.pos, row.land_reach);
             if ground == crate::terrain::Ground::Woods || ashore {
                 return Err(format!(
-                    "gator {} is on {ground:?} farther than its {} yards from the water",
+                    "{name} {} is on {ground:?} farther than its {} yards from the water",
                     animal.id, row.land_reach
                 ));
             }

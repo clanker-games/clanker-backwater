@@ -13,6 +13,10 @@
 //! left and right arrows, or a click) and the launch to set out from (up and
 //! down, or a click). Each part says in a line who is out. The picks are kept
 //! in the bank and offered again.
+//!
+//! M7 adds the region (`regions.rs`), clicked on its button once the
+//! reputation has opened it, which puts its map on the chart; and the revolver
+//! and the spear among the cards once the reputation has earned them.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -20,27 +24,30 @@ use serde::{Deserialize, Serialize};
 use crate::animals::Species;
 use crate::daytime::Part;
 use crate::hud::{CREAM, GREY, INK, YELLOW, say, say_small};
-use crate::hunt::LAUNCHES;
+use crate::regions::{self, Region};
 use crate::tags::{self, Offer};
 use crate::weapons::Weapon;
 use crate::{Event, World};
 
 /// The picks so far: the weapons in the order they were picked, the part of
-/// the day and the launch.
+/// the day, the region and the launch.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Prep {
     pub picks: Vec<Weapon>,
     pub part: Part,
     pub launch: usize,
+    #[serde(default)]
+    pub region: Region,
 }
 
 impl Prep {
-    /// Prep offering a loadout, a part of the day and a launch again.
-    pub fn new(loadout: [Weapon; 2], part: Part, launch: usize) -> Prep {
+    /// Prep offering a loadout, a part of the day, a region and a launch again.
+    pub fn new(loadout: [Weapon; 2], part: Part, region: Region, launch: usize) -> Prep {
         Prep {
             picks: loadout.to_vec(),
             part,
             launch,
+            region,
         }
     }
 
@@ -72,25 +79,27 @@ impl Prep {
     }
 }
 
-/// The weapons the hunter owns: from the start, the rifle, the shotgun and the
-/// knife (design, "Settled"). The revolver and the spear come with M7.
-pub fn owned(_world: &World) -> Vec<Weapon> {
-    Weapon::ALL.to_vec()
+/// The weapons the hunter owns, loudest first: from the start the rifle, the
+/// shotgun and the knife (design, "Settled"), and the revolver and the spear
+/// once the reputation has earned them (M7, `weapons.revolver_at` and
+/// `weapons.spear_at`).
+pub fn owned(world: &World) -> Vec<Weapon> {
+    crate::weapons::owned(world.bank.rep, &world.tuning.weapons)
 }
 
-/// The card of the `i`th weapon owned, in the canvas.
+/// The card of the `i`th weapon owned, in the canvas: up to five in a row.
 pub fn card(i: usize) -> Rect {
-    let (w, h, gap) = (184.0, 92.0, 20.0);
-    let x = (640.0 - (3.0 * w + 2.0 * gap)) / 2.0 + i as f32 * (w + gap);
-    Rect::new(x, 168.0, w, h)
+    let (w, h, gap) = (112.0, 78.0, 10.0);
+    let x = (640.0 - (5.0 * w + 4.0 * gap)) / 2.0 + i as f32 * (w + gap);
+    Rect::new(x, 172.0, w, h)
 }
 
-/// The button of the `i`th tag for sale, of `count`, in the canvas.
-pub fn tag_button(i: usize, count: usize) -> Rect {
-    let (w, h, gap) = (220.0, 22.0, 20.0);
-    let all = count as f32 * w + count.saturating_sub(1) as f32 * gap;
-    let x = (640.0 - all) / 2.0 + i as f32 * (w + gap);
-    Rect::new(x, 270.0, w, h)
+/// The button of the `i`th tag for sale, in the canvas: two to a row. The
+/// count is kept for the callers; the place is the tag's alone.
+pub fn tag_button(i: usize, _count: usize) -> Rect {
+    let (w, h, gap) = (240.0, 20.0, 16.0);
+    let x = (640.0 - (2.0 * w + gap)) / 2.0 + (i % 2) as f32 * (w + gap);
+    Rect::new(x, 256.0 + (i / 2) as f32 * 24.0, w, h)
 }
 
 /// The clearing drawn small: its place, and pixels a cell.
@@ -98,12 +107,17 @@ pub const CHART: (f32, f32, f32) = (52.0, 58.0, 2.0);
 
 /// The button of the `i`th part of the day.
 pub fn time_button(i: usize) -> Rect {
-    Rect::new(212.0 + i as f32 * 96.0, 62.0, 88.0, 20.0)
+    Rect::new(212.0 + i as f32 * 96.0, 56.0, 88.0, 18.0)
+}
+
+/// The button of the `i`th region.
+pub fn region_button(i: usize) -> Rect {
+    Rect::new(212.0 + i as f32 * 140.0, 102.0, 134.0, 18.0)
 }
 
 /// The button of the `i`th launch.
 pub fn launch_button(i: usize) -> Rect {
-    Rect::new(212.0 + i as f32 * 128.0, 116.0, 120.0, 20.0)
+    Rect::new(212.0 + i as f32 * 128.0, 136.0, 120.0, 18.0)
 }
 
 /// Where a click lands among `count` buttons, if on one.
@@ -115,10 +129,10 @@ fn clicked(pressed: &Input, count: usize, button: impl Fn(usize) -> Rect) -> Opt
     (0..count).find(|i| button(*i).contains(vec2(x as f32, y as f32)))
 }
 
-/// The launches the map has, by their index in `LAUNCHES`.
+/// The launches the map has, by their index in the region's.
 pub fn launches(world: &World) -> Vec<usize> {
-    (0..LAUNCHES.len())
-        .filter(|i| crate::hunt::launch_point(&world.map, *i).is_some())
+    (0..world.prep.region.launches().len())
+        .filter(|i| crate::hunt::launch_point(&world.map, world.prep.region, *i).is_some())
         .collect()
 }
 
@@ -141,6 +155,15 @@ fn conditions(world: &mut World, pressed: &Input, events: &mut Vec<Event>) {
         events.push(Event::PickedTime {
             part: world.prep.part,
         });
+    }
+    if let Some(i) = clicked(pressed, Region::ALL.len(), region_button) {
+        let region = Region::ALL[i];
+        if region != world.prep.region && regions::open(&world.bank, &world.tuning.regions, region)
+        {
+            world.prep.region = region;
+            world.prep.launch = 0;
+            events.push(Event::PickedRegion { region });
+        }
     }
     let have = launches(world);
     if have.is_empty() {
@@ -211,7 +234,9 @@ fn lines(world: &World, weapon: Weapon) -> [String; 3] {
             format!("REACH {} YD", t.weapons.range),
             t.weapons.shot_noise,
         ),
-        Weapon::Knife => ("REACH ARM'S LENGTH".to_string(), t.weapons.knife_noise),
+        Weapon::Knife => ("REACH CLOSE".to_string(), t.weapons.knife_noise),
+        Weapon::Revolver => (format!("REACH {} YD", t.revolver.range), t.revolver.noise),
+        Weapon::Spear => (format!("THROW {} YD", t.spear.range), t.spear.noise),
     };
     [
         reach,
@@ -239,7 +264,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     draw_conditions(world, d);
 
     let pick = "PICK TWO";
-    say_small(d, vec2(center(pick, 1.0), 154.0), pick, CREAM, "prep");
+    say_small(d, vec2(center(pick, 1.0), 160.0), pick, CREAM, "prep");
 
     for (i, weapon) in owned(world).into_iter().enumerate() {
         let rect = card(i);
@@ -257,13 +282,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.rect(rect, fill).tag("card", i as u32);
         d.rect_outline(rect, edge).tag("card", i as u32);
         let name = weapon.name();
-        let x = rect.x + (rect.w - name.len() as f32 * 16.0) / 2.0;
-        say(d, vec2(x, rect.y + 8.0), name, CREAM, "card");
+        let x = rect.x + (rect.w - name.len() as f32 * 8.0) / 2.0;
+        say_small(d, vec2(x, rect.y + 8.0), name, CREAM, "card");
         for (k, text) in lines(world, weapon).iter().enumerate() {
             let x = rect.x + (rect.w - text.len() as f32 * 8.0) / 2.0;
             say_small(
                 d,
-                vec2(x, rect.y + 32.0 + k as f32 * 13.0),
+                vec2(x, rect.y + 24.0 + k as f32 * 12.0),
                 text,
                 CREAM,
                 "card",
@@ -283,8 +308,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
 
     draw_tags(world, d);
 
-    let hint = "1 2 3 WEAPONS   ARROWS TIME AND LAUNCH   0 JOURNAL";
-    say_small(d, vec2(center(hint, 1.0), 304.0), hint, CREAM, "prep");
+    let hint = "DIGITS WEAPONS AND TAGS   ARROWS TIME AND LAUNCH   0 JOURNAL";
+    say_small(d, vec2(center(hint, 1.0), 308.0), hint, CREAM, "prep");
     let go = "ENTER TO LAUNCH THE BOAT";
     let ready = world.prep.loadout().is_some();
     let color = if ready { YELLOW } else { GREY };
@@ -319,7 +344,7 @@ fn draw_tags(world: &World, d: &mut DrawList) {
         d.rect(rect, fill).tag("tag", i as u32);
         d.rect_outline(rect, edge).tag("tag", i as u32);
         let x = rect.x + (rect.w - text.len() as f32 * 8.0) / 2.0;
-        say_small(d, vec2(x, rect.y + 7.0), &text, color, "tag");
+        say_small(d, vec2(x, rect.y + 6.0), &text, color, "tag");
     }
 }
 
@@ -330,6 +355,15 @@ pub fn blurb(part: Part) -> &'static str {
         Part::Day => "DEER BEDDED IN THE BRUSH AND JUMPY. GATOR SUNNING.",
         Part::Dusk => "DEER UP AND FEEDING. LIGHT GOING.",
         Part::Night => "HOGS OUT AND BOLD. GATOR HUNTING. REP X1.25.",
+    }
+}
+
+/// What a region says of itself.
+pub fn region_blurb(region: Region) -> &'static str {
+    match region {
+        Region::Shallows => "THE GREY ONES OPEN WITH REP.",
+        Region::Bayou => "DEEP IN, THE HOGS ARE ENRAGED.",
+        Region::Blackwater => "EVERYTHING HERE IS ENRAGED.",
     }
 }
 
@@ -349,7 +383,7 @@ fn chart_color(kind: Option<&str>) -> Color {
 
 /// A launch's place on the chart.
 pub fn chart_point(world: &World, index: usize) -> Option<Vec2> {
-    let at = crate::hunt::launch_point(&world.map, index)?;
+    let at = crate::hunt::launch_point(&world.map, world.prep.region, index)?;
     let (x, y, cell) = CHART;
     let (cw, _) = world.map.cell_size();
     Some(vec2(x, y) + at * (cell / cw as f32))
@@ -428,7 +462,7 @@ fn draw_conditions(world: &World, d: &mut DrawList) {
     say_small(d, vec2(x0, chart.y + chart.h + 6.0), &words, CREAM, "wind");
 
     // The parts of the day.
-    say_small(d, vec2(212.0, 50.0), "TIME", GREY, "time");
+    say_small(d, vec2(212.0, 46.0), "TIME", GREY, "time");
     for (i, part) in Part::ALL.into_iter().enumerate() {
         let rect = time_button(i);
         let picked = part == world.prep.part;
@@ -441,13 +475,39 @@ fn draw_conditions(world: &World, d: &mut DrawList) {
         d.rect_outline(rect, edge).tag("time", i as u32);
         let name = part.name();
         let x = rect.x + (rect.w - name.len() as f32 * 8.0) / 2.0;
-        say_small(d, vec2(x, rect.y + 6.0), name, ink, "time");
+        say_small(d, vec2(x, rect.y + 5.0), name, ink, "time");
     }
     let blurb = blurb(world.prep.part);
-    say_small(d, vec2(212.0, 88.0), blurb, CREAM, "time_blurb");
+    say_small(d, vec2(212.0, 78.0), blurb, CREAM, "time_blurb");
+
+    // The regions, a locked one grey with the reputation it wants.
+    let label = format!("REGION  {}", region_blurb(world.prep.region));
+    say_small(d, vec2(212.0, 92.0), &label, GREY, "region");
+    for (i, region) in Region::ALL.into_iter().enumerate() {
+        let rect = region_button(i);
+        let picked = region == world.prep.region;
+        let open = regions::open(&world.bank, &world.tuning.regions, region);
+        let (fill, edge, ink) = if picked {
+            (Color::hex(0x3a4a3f), YELLOW, YELLOW)
+        } else if open {
+            (Color::hex(0x2a2e3a), GREY, CREAM)
+        } else {
+            (INK, GREY, GREY)
+        };
+        d.rect(rect, fill).tag("region", i as u32);
+        d.rect_outline(rect, edge).tag("region", i as u32);
+        let name = if open {
+            region.short().to_string()
+        } else {
+            let opens = world.tuning.regions.of(region).opens;
+            format!("{} {opens}", region.short())
+        };
+        let x = rect.x + (rect.w - name.len() as f32 * 8.0) / 2.0;
+        say_small(d, vec2(x, rect.y + 5.0), &name, ink, "region");
+    }
 
     // The launches.
-    say_small(d, vec2(212.0, 104.0), "LAUNCH", GREY, "launch");
+    say_small(d, vec2(212.0, 126.0), "LAUNCH", GREY, "launch");
     for (k, index) in launches(world).into_iter().enumerate() {
         let rect = launch_button(k);
         let picked = index == world.prep.launch;
@@ -458,8 +518,8 @@ fn draw_conditions(world: &World, d: &mut DrawList) {
         };
         d.rect(rect, fill).tag("launch", index as u32);
         d.rect_outline(rect, edge).tag("launch", index as u32);
-        let name = format!("{} {}", k + 1, LAUNCHES[index].name);
+        let name = format!("{} {}", k + 1, world.prep.region.launches()[index].name);
         let x = rect.x + (rect.w - name.len() as f32 * 8.0) / 2.0;
-        say_small(d, vec2(x, rect.y + 6.0), &name, ink, "launch");
+        say_small(d, vec2(x, rect.y + 5.0), &name, ink, "launch");
     }
 }
