@@ -21,6 +21,10 @@
 //! for `flush_time` seconds. **Eyes at night**: the eyes that shine back at the
 //! hunter's lamp (`daytime.rs`) shine through the leaves as well.
 //!
+//! **Stands of trees**: a woods patch inside the map, not touching the woods
+//! at its edge. A bedded animal (deer at midday) lies up in one, out of sight
+//! deep in it, `stand` of the time, and in the brush the rest.
+//!
 //! The cover is one way: the animals see, hear and smell the hunter in it as in
 //! the open. The numbers are `[cover]` in `tuning.toml`.
 
@@ -62,6 +66,9 @@ pub struct CoverTuning {
     pub flush_time: f32,
     pub flush_speed: f32,
     pub flush_gap: f32,
+    /// The part of the animals bedded by the part of the day (deer at midday)
+    /// that lie up in a stand of trees, out of sight, in place of the brush.
+    pub stand: f32,
 }
 
 impl CoverTuning {
@@ -90,6 +97,58 @@ pub fn cover_at(map: &Map, at: Vec2) -> Option<Ground> {
         ground @ (Ground::Woods | Ground::Brush) => Some(ground),
         _ => None,
     }
+}
+
+/// The cells a bedded animal may lie up in, in the stands of trees: woods
+/// cells deep enough in that it is out of sight from outside, in a patch of
+/// woods that does not touch the map's edge.
+pub fn stands(map: &Map, tuning: &CoverTuning) -> Vec<Cell> {
+    let (w, h) = (map.width(), map.height());
+    let woods = |col: u32, row: u32| {
+        Ground::at(map, map.cell_rect(Cell::new(col, row)).center()) == Ground::Woods
+    };
+    let mut seen = vec![false; (w * h) as usize];
+    let mut cells = Vec::new();
+    for row in 0..h {
+        for col in 0..w {
+            if seen[(row * w + col) as usize] || !woods(col, row) {
+                continue;
+            }
+            // One patch of woods, and whether it reaches the map's edge.
+            seen[(row * w + col) as usize] = true;
+            let mut patch = vec![(col, row)];
+            let mut next = 0;
+            let mut border = false;
+            while next < patch.len() {
+                let (c, r) = patch[next];
+                next += 1;
+                border |= c == 0 || r == 0 || c + 1 == w || r + 1 == h;
+                for (dc, dr) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+                    let (nc, nr) = (i64::from(c) + dc, i64::from(r) + dr);
+                    if nc < 0 || nr < 0 || nc >= i64::from(w) || nr >= i64::from(h) {
+                        continue;
+                    }
+                    let (nc, nr) = (nc as u32, nr as u32);
+                    if !seen[(nr * w + nc) as usize] && woods(nc, nr) {
+                        seen[(nr * w + nc) as usize] = true;
+                        patch.push((nc, nr));
+                    }
+                }
+            }
+            if border {
+                continue;
+            }
+            let deep = yd(tuning.woods.edge + tuning.band);
+            for (c, r) in patch {
+                let cell = Cell::new(c, r);
+                let at = map.cell_rect(cell).center();
+                if depth(map, at, Ground::Woods, deep * 2.0) >= deep {
+                    cells.push(cell);
+                }
+            }
+        }
+    }
+    cells
 }
 
 /// Pixels from `at` to the nearest cell of the map not of `ground`, looked

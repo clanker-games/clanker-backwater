@@ -45,14 +45,16 @@ fn the_woods_edge_is_canopy_and_deeper_in_they_are_thick() {
         let at = middle(&world, col, 12);
         assert!(canopy::thick_at(&world.map, tuning, at), "column {col}");
     }
-    // The tree island in the brush south-west of the start is canopy through.
-    for (col, row) in [(14, 25), (15, 26), (16, 27)] {
+    // The stand of trees in the brush south-west of the start is canopy round
+    // its rim and thick at its heart.
+    for (col, row) in [(13, 24), (16, 27), (17, 25)] {
         assert!(canopy::canopy_at(
             &world.map,
             tuning,
             middle(&world, col, row)
         ));
     }
+    assert!(canopy::thick_at(&world.map, tuning, middle(&world, 15, 25)));
     // Open ground is neither.
     let grass = middle(&world, 20, 12);
     assert!(!canopy::canopy_at(&world.map, tuning, grass));

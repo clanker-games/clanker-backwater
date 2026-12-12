@@ -161,7 +161,7 @@ fn each_part_holds_its_own_count_of_each() {
 }
 
 #[test]
-fn at_midday_the_deer_lie_up_in_the_brush_and_stay_there() {
+fn at_midday_the_deer_lie_up_in_the_brush_or_the_trees_and_stay_there() {
     let mut world = hunt_in(Part::Day);
     let deer: Vec<u32> = world
         .animals
@@ -175,10 +175,10 @@ fn at_midday_the_deer_lie_up_in_the_brush_and_stay_there() {
         .map(|id| world.animals.iter().find(|a| a.id == *id).unwrap().pos)
         .collect();
     for at in &starts {
-        assert_eq!(
-            ground(&world, *at),
-            "brush",
-            "a deer bedded out of the brush"
+        let lies = ground(&world, *at);
+        assert!(
+            lies == "brush" || lies == "woods",
+            "a deer bedded out of the brush and the trees: {lies}"
         );
     }
     // A minute with the hunter at the launch: they have not wandered off.

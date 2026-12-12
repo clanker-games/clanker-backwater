@@ -102,6 +102,8 @@ fade = 0.3
 # while it runs; one that notices something or runs puts up a bird, in the air
 # `flush_time` seconds at `flush_speed` yards a second, no more than one each
 # `flush_gap` seconds. At night eyes shine through the leaves as in the open.
+# A bedded animal (deer at midday) lies up deep in a stand of trees, a woods
+# patch inside the map, `stand` of the time, and in the brush the rest.
 [cover]
 band = 3.0
 rustle = 0.6
@@ -110,6 +112,7 @@ rustle_time = 0.5
 flush_time = 2.0
 flush_speed = 10.0
 flush_gap = 4.0
+stand = 0.5
 
 [cover.woods]
 edge = 3.0
@@ -308,7 +311,7 @@ arrive_away = 60.0
 # kill's reputation; `out` how many of each the hunt holds. The species tables
 # under a part are variants over that species' row: aware, react, hearing,
 # recover, hp, wander, rep and cash are times; scent, aggression and telegraph
-# plus; bedded (lies up in brush), basking (the gator on the bank) and skittish
+# plus; bedded (lies up in brush or a stand of trees), basking (the gator on the bank) and skittish
 # (runs at what would only alert it) switch a way of acting on.
 [daytime]
 start = "dawn"

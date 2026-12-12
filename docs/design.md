@@ -141,7 +141,7 @@ Maps are drawn by hand, because the way in is play: mud in, trail out.
 | Boardwalk | ×1.4 | +10% | Fast and creaky |
 | Under the trees | ×1.0 | −50% | The woods' edge, slow at any gait; the leaves thin in a ring round the hunter so he still shows. Deeper woods are a wall |
 
-**Cover.** An animal deep in the trees is out of sight: it shows within a few yards of the woods' edge or when the hunter is close. In the dry brush, which grows in strips, only specks of it show through the stalks until he is close. Hidden, it still gives itself away: the leaves or stalks rustle as it moves and the crowns over it shake, a bird goes up when it notices him or a shot goes off near it, and at night its eyes shine out of the dark as anywhere else. An animal that warns, charges or rolls is never hidden. Cover hides the animal from the hunter, not the hunter from the animal.
+**Cover.** An animal deep in the trees is out of sight: it shows within a few yards of the woods' edge or when the hunter is close. In the dry brush, which grows in strips, only specks of it show through the stalks until he is close. Hidden, it still gives itself away: the leaves or stalks rustle as it moves and the crowns over it shake, a bird goes up when it notices him or a shot goes off near it, and at night its eyes shine out of the dark as anywhere else. An animal that warns, charges or rolls is never hidden. At midday some deer bed deep in a stand of trees, a patch of woods inside the map, and the rest in the brush. Cover hides the animal from the hunter, not the hunter from the animal.
 
 ### Conditions
 

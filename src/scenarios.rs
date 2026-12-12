@@ -252,8 +252,9 @@ pub fn refill(world: &mut World, events: &mut Vec<Event>) {
     }
 }
 
-/// Where an animal of a species goes to be, picked at random: a brush cell
-/// for one bedded by the time of day (M6), a grass cell for any other.
+/// Where an animal of a species goes to be, picked at random: a stand of trees
+/// or a brush cell for one bedded by the time of day (M6), a grass cell for any
+/// other.
 fn haunt(world: &mut World, species: Species) -> Option<Vec2> {
     match species {
         Species::Turtle => return cell_of(world, "shallows"),
@@ -262,10 +263,16 @@ fn haunt(world: &mut World, species: Species) -> Option<Vec2> {
         }
         _ => {}
     }
-    if world.row(species).bedded
-        && let Some(at) = cell_of(world, "brush")
-    {
-        return Some(at);
+    if world.row(species).bedded {
+        // Some lie up deep in a stand of trees, out of sight (cover.rs).
+        let stands = crate::cover::stands(&world.map, &world.tuning.cover);
+        if !stands.is_empty() && world.rng.chance(world.tuning.cover.stand) {
+            let cell = stands[world.rng.index(stands.len())];
+            return Some(world.map.cell_rect(cell).center());
+        }
+        if let Some(at) = cell_of(world, "brush") {
+            return Some(at);
+        }
     }
     cell_of(world, "grass")
 }

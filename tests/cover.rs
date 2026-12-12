@@ -7,8 +7,10 @@ mod common;
 use backwater::animals::{Species, State};
 use backwater::cover;
 use backwater::daytime::Part;
+use backwater::hunt::Bank;
+use backwater::regions::Region;
 use backwater::terrain::Ground;
-use backwater::{Event, World, steps, yd};
+use backwater::{Event, Tuning, World, steps, yd};
 use common::*;
 use engine::prelude::*;
 
@@ -312,4 +314,115 @@ fn a_hunt_with_animals_in_the_woods_keeps_its_rules() {
         hold(&mut world, Input::NONE, steps(30.0));
         assert!(cover::check(&world).is_ok());
     }
+}
+
+/// A midday hunt in a region, from a seed, with the stand's part set.
+fn midday_hunt(region: Region, seed: u64, stand: f32) -> World {
+    let mut tuning = Tuning {
+        start: "hunt".to_string(),
+        ..Tuning::default()
+    };
+    tuning.clearing.refill = false;
+    tuning.cover.stand = stand;
+    let mut bank = Bank::new(&tuning.hunt);
+    bank.rep = 5000;
+    bank.region = region;
+    bank.daytime = Part::Day;
+    World::begin(seed, tuning, bank, "hunt")
+}
+
+#[test]
+fn every_region_has_stands_of_trees_deep_enough_to_hide_in() {
+    for region in [Region::Shallows, Region::Bayou, Region::Blackwater] {
+        let world = midday_hunt(region, 1, 0.5);
+        let stands = cover::stands(&world.map, &world.tuning.cover);
+        assert!(!stands.is_empty(), "{}: no stand", region.name());
+        for cell in stands {
+            assert_eq!(world.map.kind(cell), Some("woods"));
+            let (w, h) = (world.map.width(), world.map.height());
+            assert!(cell.col > 0 && cell.row > 0 && cell.col + 1 < w && cell.row + 1 < h);
+        }
+    }
+    // The Shallows: the stand in the brush south-west of the start, and the
+    // one in the west meadow, each with cells out of sight from outside.
+    let world = midday_hunt(Region::Shallows, 1, 0.5);
+    let stands = cover::stands(&world.map, &world.tuning.cover);
+    let island = stands.iter().filter(|c| c.col < 20 && c.row > 20).count();
+    let meadow = stands.iter().filter(|c| c.col > 20 && c.row < 20).count();
+    assert!(
+        island >= 9 && meadow >= 4,
+        "island {island}, meadow {meadow}"
+    );
+    // The map's own edge woods are not a stand.
+    assert!(!stands.contains(&Cell::new(1, 12)));
+}
+
+#[test]
+fn at_midday_some_deer_lie_up_out_of_sight_in_the_trees_and_the_rest_in_the_brush() {
+    let deer_on = |world: &World| -> Vec<(Ground, bool)> {
+        world
+            .animals
+            .iter()
+            .filter(|a| a.species == Species::Deer)
+            .map(|a| (Ground::at(&world.map, a.pos), cover::seen(world, a)))
+            .collect()
+    };
+    let (mut trees, mut brush) = (0, 0);
+    for seed in 1..=12 {
+        let world = midday_hunt(Region::Shallows, seed, 0.5);
+        for (ground, seen) in deer_on(&world) {
+            match ground {
+                Ground::Woods => {
+                    trees += 1;
+                    assert!(!seen, "a deer bedded in a stand shows");
+                }
+                Ground::Brush => brush += 1,
+                other => panic!("a bedded deer on {other:?}"),
+            }
+        }
+    }
+    assert!(
+        trees > 0 && brush > 0,
+        "{trees} in the trees, {brush} in the brush"
+    );
+    // None in the trees with `stand` 0, all with 1.
+    for seed in 1..=4 {
+        let world = midday_hunt(Region::Shallows, seed, 0.0);
+        assert!(deer_on(&world).iter().all(|(g, _)| *g == Ground::Brush));
+        let world = midday_hunt(Region::Shallows, seed, 1.0);
+        assert!(deer_on(&world).iter().all(|(g, _)| *g == Ground::Woods));
+    }
+}
+
+#[test]
+fn a_deer_bedded_in_a_stand_stays_put_and_runs_out_of_it_from_a_shot() {
+    let mut world = midday_hunt(Region::Shallows, 2, 1.0);
+    let deer: Vec<(u32, Vec2)> = world
+        .animals
+        .iter()
+        .filter(|a| a.species == Species::Deer)
+        .map(|a| (a.id, a.pos))
+        .collect();
+    assert!(!deer.is_empty());
+    hold(&mut world, Input::NONE, steps(30.0));
+    for (id, at) in &deer {
+        let animal = world.animal(*id).unwrap();
+        assert!(animal.pos.distance(*at) < yd(1.0), "a bedded deer wandered");
+    }
+    // A shot from the launch: each puts up a bird and runs.
+    let aim = world.hunter.pos() + vec2(0.0, -yd(5.0));
+    let mut fire = face(&world, aim);
+    fire.mouse_left = true;
+    let mut events = step(&mut world, fire);
+    let look = face(&world, aim);
+    events.extend(hold(&mut world, look, steps(2.0)));
+    for (id, at) in &deer {
+        let animal = world.animal(*id);
+        let gone = animal.is_none_or(|a| a.pos.distance(*at) > yd(3.0));
+        assert!(gone, "deer {id} stayed put after the shot");
+    }
+    assert!(
+        events.iter().any(|e| matches!(e, Event::Flushed { .. })),
+        "no bird out of the trees"
+    );
 }
