@@ -701,7 +701,7 @@ fn photo_frame(species: Species) -> u32 {
 fn whereabouts(world: &World, species: Species, part: Part) -> String {
     let row = crate::daytime::row(&world.tuning, part, species);
     if row.bedded {
-        return "BEDDED IN THE BRUSH".to_string();
+        return "BEDDED IN BRUSH AND TREES".to_string();
     }
     let spawn = match species {
         Species::Deer => "deer",

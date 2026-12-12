@@ -4,7 +4,7 @@
 //! one part each `part_time` of the hunt, night into dawn again. Each part says
 //! who is out (`out`, how many of each the hunt holds and the clearing refills
 //! to) and lays a variant over their rows: deer peak at dawn and dusk and are
-//! bedded in the brush and hair-triggered at midday; hogs are bolder at night
+//! bedded in the brush or the trees and hair-triggered at midday; hogs are bolder at night
 //! and roam the open ground; the gator suns on the bank at midday, plain to
 //! see, and hunts from the water after dark. A kill at night earns `rep` times
 //! more. The light is the part's too: the ambient where no lamp reaches, the

@@ -355,7 +355,7 @@ fn draw_tags(world: &World, d: &mut DrawList) {
 pub fn blurb(part: Part) -> &'static str {
     match part {
         Part::Dawn => "DEER UP AND FEEDING. FIRST LIGHT.",
-        Part::Day => "DEER BEDDED IN THE BRUSH AND JUMPY. GATOR SUNNING.",
+        Part::Day => "DEER BEDDED IN BRUSH AND TREES, JUMPY. GATOR SUNNING.",
         Part::Dusk => "DEER UP AND FEEDING. LIGHT GOING.",
         Part::Night => "HOGS OUT AND BOLD. GATOR HUNTING. REP X1.25.",
     }
