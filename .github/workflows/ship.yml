@@ -10,7 +10,7 @@
 # The engine is checked out beside the game at the commit Cargo.toml pins in
 # [workspace.metadata.engine] rev, which `cargo ship pin` writes. That commit has
 # to be pushed to the engine's repository. If that repository is private, add a
-# secret ENGINE_TOKEN, a token that can read it.
+# secret ENGINE_TOKEN (or CLANKER_ENGINE), a token that can read it.
 name: ship
 
 on:
@@ -49,7 +49,7 @@ jobs:
           repository: msholmesdev/clanker-engine
           ref: ${{ steps.engine.outputs.rev }}
           path: clanker-engine
-          token: ${{ secrets.ENGINE_TOKEN || github.token }}
+          token: ${{ secrets.ENGINE_TOKEN || secrets.CLANKER_ENGINE || github.token }}
 
       - name: The sound and gamepad libraries, on Linux
         if: runner.os == 'Linux'
