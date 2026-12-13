@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.1 · 2026-12-13
+
+## Gameplay
+
 - One clearing with a pond's edge, with three deer and a hog in it, and more walking in through the woods.
 - Walk, sneak with Shift, sprint by holding Space, and tap Space to roll: the roll's first moment is safe, and it is loud.
 - Every sound you make spreads as a ring. A deer grazing with its head down will not see you sneak up; with its head up it watches you, then runs.
@@ -62,5 +70,3 @@ v0.3, dated today, and commits nothing. -->
 - Deer are tan and hogs slate grey, a gator in the water shows its eyes and a ripple, and the cottonmouth is a banded coil you can spot in the grass.
 - Dawn is cool and misty and dusk is a red-gold evening, so each part of the day looks its own.
 - The NO TAG line is quieter, and a trophy's name shows over it only when you are close.
-
-## Fixes
