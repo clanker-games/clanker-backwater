@@ -443,6 +443,10 @@ pub fn step(
                 let (loudness, kind) =
                     terrain::noise_at(map, ground, hunter.pos(), loudness, NoiseKind::Step);
                 noises.hunter(hunter.pos(), loudness, kind);
+                events.push(Event::Stepped {
+                    gait: hunter.gait,
+                    ground: terrain::Ground::at(map, hunter.pos()),
+                });
             }
         }
         None => hunter.stride = steps(tuning.stride_sneak),

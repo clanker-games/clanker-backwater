@@ -1,0 +1,36 @@
+# Credits
+
+Sounds of this game that are other people's recordings, each cut from the
+original and converted to one channel. The game's own code, art and sounds are
+not listed here.
+
+assets/bird_flush.wav: "Red-Winged Blackbird" by National Park Service, public domain. https://www.nps.gov/yell/learn/photosmultimedia/sounds-redwingedblackbird.htm
+assets/dawn_swamp_1.wav: "Rainforest Ambience" by GlorySunz, public domain. https://soundbible.com/1818-Rainforest-Ambience.html
+assets/dawn_swamp_2.wav: "Nature Ambiance" by nille, public domain. https://soundbible.com/1263-Nature-Ambiance.html
+assets/dawn_swamp_3.wav: "Sounds Wildlife Soundscapes" by National Park Service, public domain. https://www.nps.gov/romo/learn/photosmultimedia/sounds-wildlife-soundscapes.htm
+assets/dawn_swamp_4.wav: "Sounds Wildlife Soundscapes" by National Park Service, public domain. https://www.nps.gov/romo/learn/photosmultimedia/sounds-wildlife-soundscapes.htm
+assets/day_insects_1.wav: "Cicada 1 short" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/cicada-1-short-s2396.html
+assets/day_insects_2.wav: "Cicada 1 long" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/cicada-1-long-s2397.html
+assets/day_insects_3.wav: "Cicada 2 long" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/cicada-2-long-s2399.html
+assets/day_insects_4.wav: "Cicada 2 short" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/cicada-2-short-s2398.html
+assets/deer_alarm.wav: "Red Stag Roar" by Juan Carlos, public domain. https://soundbible.com/2073-Red-Stag-Roar.html
+assets/game_call.wav: "Sika deer rut call 1" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/sika-deer-rut-call-1-s3617.html
+assets/gator_bellow_1.wav: "Alligator" by National Park Service, public domain. https://www.nps.gov/subjects/sound/sounds-alligator.htm
+assets/gator_bellow_2.wav: "Alligator Crocodile Growl" by Mike Koenig, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://soundbible.com/560-Alligator-Crocodile-Growl.html Cut and converted to one channel for this game.
+assets/gator_hiss.wav: "Alligator" by National Park Service, public domain. https://www.nps.gov/subjects/sound/sounds-alligator.htm
+assets/hog_grunt_1.wav: "Snorting Pig" by Caroline Ford, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://soundbible.com/1019-Snorting-Pig.html Cut and converted to one channel for this game.
+assets/hog_grunt_2.wav: "Pig SFX Pack / pig_idle3.mp3" by Vinrax, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://opengameart.org/content/pig-sfx-pack Cut and converted to one channel for this game.
+assets/hog_grunt_3.wav: "Pig SFX Pack / pig_idle4.mp3" by Vinrax, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://opengameart.org/content/pig-sfx-pack Cut and converted to one channel for this game.
+assets/hog_grunt_4.wav: "Pig Snort" by Caroline Ford, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://soundbible.com/1014-Pig-Snort.html Cut and converted to one channel for this game.
+assets/hog_grunt_5.wav: "Pig SFX Pack / pig_idle.mp3" by Vinrax, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://opengameart.org/content/pig-sfx-pack Cut and converted to one channel for this game.
+assets/hog_grunt_6.wav: "Pig SFX Pack / pig_idle4.mp3" by Vinrax, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://opengameart.org/content/pig-sfx-pack Cut and converted to one channel for this game.
+assets/hog_squeal.wav: "Snorting Pig" by Caroline Ford, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://soundbible.com/1019-Snorting-Pig.html Cut and converted to one channel for this game.
+assets/night_frogs_1.wav: "Chorus Frogs" by National Park Service, public domain. https://www.nps.gov/yell/learn/photosmultimedia/sounds-chorusfrogs.htm
+assets/night_frogs_2.wav: "Croaking 2x" by snottyboy, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://soundbible.com/1340-Croaking-2x.html Cut and converted to one channel for this game.
+assets/night_frogs_3.wav: "Frog Croaking" by snottyboy, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://soundbible.com/1336-Frog-Croaking.html Cut and converted to one channel for this game.
+assets/night_frogs_4.wav: "Frogs" by Lisa Redfern, public domain. https://soundbible.com/2033-Frogs.html
+assets/night_insects_1.wav: "Field cricket" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/field-cricket-s1020.html
+assets/night_insects_2.wav: "Singing insect 1" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/singing-insect-1-s3089.html
+assets/night_insects_3.wav: "Singing insect 2" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/singing-insect-2-s3090.html
+assets/night_insects_4.wav: "Insect song 2" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/insect-song-2-s3185.html
+assets/snake_hiss.wav: "Diamond Back Rattle Snake" by Mike Koenig, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. https://soundbible.com/219-Diamond-Back-Rattle-Snake.html Cut and converted to one channel for this game.

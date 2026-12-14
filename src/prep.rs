@@ -254,7 +254,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let (w, h) = (w as f32, h as f32);
     d.rect(Rect::new(0.0, 0.0, w, h), INK.with_alpha(200))
         .tag("prep", 0);
-    let center = |text: &str, scale: f32| (w - text.len() as f32 * 8.0 * scale) / 2.0;
+    let center = |text: &str, scale: f32| (w - buttons::shown_len(text) as f32 * 8.0 * scale) / 2.0;
 
     let title = "READY FOR THE SWAMP";
     say(d, vec2(center(title, 2.0), 10.0), title, CREAM, "prep");
@@ -313,7 +313,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     draw_tags(world, d);
 
     crate::trophies::draw_buttons(world, d);
-    let go = "ENTER TO LAUNCH THE BOAT";
+    let go = "{start} TO LAUNCH THE BOAT";
     let ready = world.prep.loadout().is_some();
     let color = if ready { YELLOW } else { GREY };
     say(d, vec2(center(go, 2.0), 326.0), go, color, "launch_prompt");

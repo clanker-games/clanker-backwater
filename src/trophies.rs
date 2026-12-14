@@ -641,14 +641,14 @@ pub fn draw_buttons(world: &World, d: &mut DrawList) {
     let owned = world.bank.cameras.contains(&region);
     let cost = camera_cost(&world.tuning.trophies, region);
     let camera = if owned {
-        ("A  TRAIL CAMERA".to_string(), CREAM)
+        ("{a}  TRAIL CAMERA".to_string(), CREAM)
     } else if world.bank.cash >= cost {
-        (format!("A  BUY CAMERA ${cost}"), CREAM)
+        (format!("{{a}}  BUY CAMERA ${cost}"), CREAM)
     } else {
-        (format!("A  CAMERA ${cost}"), GREY)
+        (format!("{{a}}  CAMERA ${cost}"), GREY)
     };
     let shown = world.bank.wall.len();
-    let wall = (format!("B  THE WALL {shown}"), CREAM);
+    let wall = (format!("{{b}}  THE WALL {shown}"), CREAM);
     let journal = ("0  JOURNAL".to_string(), CREAM);
     for (rect, (text, color), tag) in [
         (journal_button(), journal, "journal_button"),
@@ -657,7 +657,7 @@ pub fn draw_buttons(world: &World, d: &mut DrawList) {
     ] {
         d.rect(rect, Color::hex(0x2a2e3a)).tag(tag, 0);
         d.rect_outline(rect, GREY).tag(tag, 0);
-        let x = rect.x + (rect.w - text.len() as f32 * 8.0) / 2.0;
+        let x = rect.x + (rect.w - buttons::shown_len(&text) as f32 * 8.0) / 2.0;
         say_small(d, vec2(x, rect.y + 4.0), &text, color, tag);
     }
 }
@@ -882,10 +882,10 @@ fn draw_camera(world: &World, d: &mut DrawList) {
             "photo_caption",
         );
     }
-    let hint = "A, B, ENTER OR A CLICK TO CLOSE";
+    let hint = "{a}, {b}, {start} OR A CLICK TO CLOSE";
     say_small(
         d,
-        vec2((w - hint.len() as f32 * 8.0) / 2.0, 346.0),
+        vec2((w - buttons::shown_len(hint) as f32 * 8.0) / 2.0, 346.0),
         hint,
         GREY,
         "camera",
@@ -1063,13 +1063,16 @@ fn draw_wall(world: &World, page: usize, d: &mut DrawList) {
     }
     let count = pages(&world.bank);
     let hint = if count > 1 {
-        format!("PAGE {} OF {count}   ARROWS TURN   B TO CLOSE", page + 1)
+        format!(
+            "PAGE {} OF {count}   ARROWS TURN   {{b}} TO CLOSE",
+            page + 1
+        )
     } else {
-        "B, ENTER OR A CLICK TO CLOSE".to_string()
+        "{b}, {start} OR A CLICK TO CLOSE".to_string()
     };
     say_small(
         d,
-        vec2((w - hint.len() as f32 * 8.0) / 2.0, 340.0),
+        vec2((w - buttons::shown_len(&hint) as f32 * 8.0) / 2.0, 340.0),
         &hint,
         CREAM,
         "wall",

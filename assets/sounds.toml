@@ -1,5 +1,5 @@
 # The hunter's sounds, made of layers (A112). An animal's voice is a recording
-# the owner picks by ear, so the deer and the hog are silent until then.
+# the owner picks by ear, so the animals are silent until then.
 
 # The shotgun: the engine's gunshot, a bigger, duller gun than its pistol.
 shotgun = { preset = "gunshot", pitch = 0.6, stretch = 1.5, energy = -21, vary = 1.0 }
@@ -19,6 +19,31 @@ hurt = { preset = "thud", pitch = 0.8, energy = -25 }
 
 # A roll through the grass: rough, and a soft knock as the hunter comes up.
 roll = { preset = "drag", pitch = 1.2, stretch = 0.6, energy = -30, vary = 1.0 }
+
+# The revolver (M7): the gunshot near as it is, a smaller gun than the shotgun
+# and sharper, with a short tail.
+revolver = { preset = "gunshot", pitch = 1.15, stretch = 1.1, energy = -22, vary = 1.0 }
+
+# The spear's point going into an animal: a heavy blow, short.
+spear_hit = { preset = "thud", pitch = 1.3, stretch = 0.6, energy = -28, vary = 1.0 }
+
+# The spear's ash shaft landing on the ground: a knock of wood on earth.
+spear_fall = { preset = "knock", pitch = 0.9, stretch = 0.8, energy = -33, vary = 1.0 }
+
+# The spear pulled out of a body or picked up: something lifted and come free.
+pull = { preset = "drag", pitch = 1.1, stretch = 0.7, energy = -32, vary = 1.0 }
+
+# A body taken up into the haul: a heavy thing lifted and settled on the back.
+take = { preset = "drag", pitch = 0.7, stretch = 1.3, energy = -30, vary = 1.0 }
+
+# A pick at prep, or a page of the journal turned to: a small dry tick.
+tick = { preset = "knock", pitch = 3.0, stretch = 0.4, energy = -36 }
+
+# Cash: a sale banked at the launch, a tag or a camera bought.
+coin = { preset = "bar", energy = -27 }
+
+# The Warden's word, and a kill with no tag: a low bell, the same every time.
+warden = { preset = "bell", pitch = 0.45, stretch = 1.4, energy = -27 }
 
 # The knife through the air: a short swish of high noise that falls.
 [slash]
@@ -80,3 +105,304 @@ hz = [2500, 6000]
 count = 40
 at = 0.03
 level = 0.4
+
+# The gator's jaws closing on the hunter: a hard snap, the weight of it, and
+# the water thrown up.
+[seized]
+energy = -27
+vary = 1.0
+
+[[seized.layer]]
+preset = "crack"
+pitch = 0.8
+level = 0.8
+
+[[seized.layer]]
+kind = "thump"
+hz = [240, 110]
+decay = 0.06
+level = 0.35
+
+[[seized.layer]]
+kind = "grains"
+over = 0.4
+hz = [1800, 5000]
+count = 30
+at = 0.04
+level = 0.35
+
+# The spear thrown: a long swish of air, lower than the knife's, that falls
+# away.
+[throw]
+energy = -31
+vary = 1.0
+
+[[throw.layer]]
+kind = "noise"
+filter = "band"
+hz = [2600, 700]
+sweep = 0.18
+decay = 0.12
+rise = 0.06
+
+# A trap set: steel jaws pulled open and the latch caught, two small clicks.
+[trap_set]
+energy = -31
+vary = 1.0
+
+[[trap_set.layer]]
+preset = "knock"
+pitch = 2.6
+stretch = 0.5
+
+[[trap_set.layer]]
+preset = "knock"
+pitch = 3.1
+stretch = 0.4
+at = 0.12
+level = 0.7
+
+# A trap sprung: steel jaws slamming shut, sharp, ringing a moment. A warning,
+# the same every time.
+[trap_snap]
+energy = -25
+
+[[trap_snap.layer]]
+kind = "noise"
+filter = "high"
+hz = 2500
+decay = 0.004
+
+[[trap_snap.layer]]
+kind = "modes"
+hz = 820
+modes = [[1.0, 0.6, 0.05], [1.37, 0.6, 0.045], [2.41, 0.5, 0.035], [3.73, 0.4, 0.02]]
+level = 0.5
+
+[[trap_snap.layer]]
+kind = "thump"
+hz = [220, 120]
+decay = 0.03
+level = 0.3
+
+# Bait put down: a wet pat on the earth.
+[bait]
+energy = -33
+vary = 1.0
+
+[[bait.layer]]
+kind = "noise"
+filter = "band"
+hz = 500
+decay = 0.03
+
+[[bait.layer]]
+kind = "thump"
+hz = [170, 110]
+decay = 0.03
+level = 0.15
+
+# Mud smeared on: a low wet squelch, twice, and a little sucking grit.
+[mud]
+energy = -33
+vary = 1.0
+
+[[mud.layer]]
+kind = "noise"
+filter = "low"
+hz = [700, 300]
+sweep = 0.08
+decay = 0.05
+rise = 0.02
+
+[[mud.layer]]
+kind = "noise"
+filter = "low"
+hz = [600, 260]
+sweep = 0.08
+decay = 0.05
+rise = 0.02
+at = 0.16
+level = 0.7
+
+[[mud.layer]]
+kind = "grains"
+over = 0.3
+hz = [900, 2500]
+count = 12
+level = 0.2
+
+# A pinch of grass tossed up: a faint dry rustle.
+[toss]
+energy = -40
+vary = 1.0
+
+[[toss.layer]]
+kind = "grains"
+over = 0.25
+hz = [3000, 8000]
+count = 25
+level = 0.6
+
+# The boat pushed off the launch: the hull knocked hollow, and the water
+# parting under it.
+[launch]
+energy = -29
+
+[[launch.layer]]
+preset = "knock"
+pitch = 0.5
+stretch = 1.4
+level = 0.7
+
+[[launch.layer]]
+kind = "noise"
+filter = "band"
+hz = [900, 400]
+sweep = 0.4
+decay = 0.3
+rise = 0.1
+at = 0.05
+level = 0.6
+
+# A line written in the journal: a pencil's short scratches.
+[write]
+energy = -38
+
+[[write.layer]]
+kind = "grains"
+over = 0.35
+hz = [2500, 6000]
+pace = [30, 18]
+level = 0.8
+
+# A page of the journal, or a photo, turned: a short dry swish of paper.
+[page]
+energy = -35
+vary = 1.0
+
+[[page.layer]]
+kind = "noise"
+filter = "band"
+hz = [5000, 2500]
+sweep = 0.1
+decay = 0.06
+rise = 0.04
+
+# Footsteps, once a stride. On grass, the woods' floor and the trail: a soft
+# blow of a boot, and stems pressed down.
+[step]
+energy = -41
+vary = 1.0
+
+[[step.layer]]
+kind = "noise"
+filter = "band"
+hz = 700
+decay = 0.025
+
+[[step.layer]]
+kind = "thump"
+hz = [240, 150]
+decay = 0.02
+level = 0.15
+
+[[step.layer]]
+kind = "grains"
+over = 0.12
+hz = [2000, 5000]
+count = 14
+level = 0.35
+
+# A sneak's step, anywhere: the same, barely there.
+[step_soft]
+energy = -50
+vary = 1.0
+
+[[step_soft.layer]]
+kind = "noise"
+filter = "low"
+hz = 700
+decay = 0.025
+rise = 0.01
+
+[[step_soft.layer]]
+kind = "grains"
+over = 0.12
+hz = [2500, 6000]
+count = 6
+level = 0.2
+
+# Wading the shallows: a boot pushing through water, a slosh and drops.
+[step_water]
+energy = -37
+vary = 1.0
+
+[[step_water.layer]]
+kind = "noise"
+filter = "band"
+hz = [1200, 500]
+sweep = 0.06
+decay = 0.06
+rise = 0.015
+
+[[step_water.layer]]
+kind = "grains"
+over = 0.2
+hz = [2500, 6000]
+count = 14
+at = 0.03
+level = 0.3
+
+# On mud: a boot sucked down and pulled out.
+[step_mud]
+energy = -40
+vary = 1.0
+
+[[step_mud.layer]]
+kind = "noise"
+filter = "low"
+hz = [600, 250]
+sweep = 0.06
+decay = 0.05
+rise = 0.015
+
+[[step_mud.layer]]
+kind = "noise"
+filter = "band"
+hz = [1400, 700]
+sweep = 0.04
+decay = 0.02
+at = 0.09
+level = 0.4
+
+# On the boardwalk: a boot on a plank, hollow.
+[step_wood]
+energy = -39
+vary = 1.0
+
+[[step_wood.layer]]
+preset = "knock"
+pitch = 0.75
+stretch = 0.5
+
+# Through the brush: twigs and leaves pushed aside.
+[step_brush]
+energy = -38
+vary = 1.0
+
+[[step_brush.layer]]
+kind = "noise"
+filter = "band"
+hz = [3500, 1800]
+sweep = 0.1
+decay = 0.07
+rise = 0.03
+level = 0.6
+
+[[step_brush.layer]]
+kind = "grains"
+over = 0.2
+hz = [1500, 5000]
+count = 18
+level = 0.5

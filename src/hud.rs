@@ -199,18 +199,18 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let (_, h) = <World as Game>::CANVAS_SIZE;
     let prompt = match hunt::in_reach(world) {
         Reach::Body(index) => Some(format!(
-            "B  TAKE THE {}",
+            "{{b}}  TAKE THE {}",
             world.animals[index].species.name().to_uppercase()
         )),
-        Reach::Spear => Some("B  TAKE THE SPEAR".to_string()),
-        Reach::Launch => Some("B  HEAD HOME".to_string()),
-        Reach::Mud => Some("B  MUD UP".to_string()),
+        Reach::Spear => Some("{b}  TAKE THE SPEAR".to_string()),
+        Reach::Launch => Some("{b}  HEAD HOME".to_string()),
+        Reach::Mud => Some("{b}  MUD UP".to_string()),
         Reach::Nothing => None,
     };
     if let Some(prompt) = prompt {
         say(
             d,
-            vec2(centered(prompt.len(), 16.0), h as f32 - 64.0),
+            vec2(centered(buttons::shown_len(&prompt), 16.0), h as f32 - 64.0),
             &prompt,
             YELLOW,
             "prompt",
@@ -249,9 +249,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
             "dead",
         );
         let second = if world.tuning.start == "prep" {
-            "ENTER TO GO BACK"
+            "{start} TO GO BACK"
         } else {
-            "ENTER TO TRY AGAIN"
+            "{start} TO TRY AGAIN"
         };
         if world.lost > 0 {
             let lost = "THE HAUL IS LOST";
@@ -265,7 +265,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
         say(
             d,
-            vec2((w - second.len() as f32 * 16.0) / 2.0, h / 2.0 + 6.0),
+            vec2(
+                (w - buttons::shown_len(second) as f32 * 16.0) / 2.0,
+                h / 2.0 + 6.0,
+            ),
             second,
             CREAM,
             "dead",
@@ -412,7 +415,7 @@ pub fn draw_home(world: &World, d: &mut DrawList) {
         CREAM,
         "bank",
     );
-    let go = "ENTER FOR THE NEXT HUNT";
+    let go = "{start} FOR THE NEXT HUNT";
     let color = if hunt::screen_done(world) {
         YELLOW
     } else {
@@ -420,7 +423,7 @@ pub fn draw_home(world: &World, d: &mut DrawList) {
     };
     say(
         d,
-        vec2(centered(go.len(), 16.0), h - 50.0),
+        vec2(centered(buttons::shown_len(go), 16.0), h - 50.0),
         go,
         color,
         "home",

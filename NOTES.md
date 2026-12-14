@@ -11,9 +11,19 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Your footsteps can be heard now, on grass, in the shallows, in mud, on the boardwalk and through the brush, and barely at all when you sneak.
+- The revolver, the spear, traps, bait, mud, the grass toss, taking a body and the gator's bite all have sounds of their own.
+- The animals have voices: a hog squeals as it squares up, a gator hisses before it lunges and bellows as it comes, snakes and turtles hiss, a deer gives its alarm, and a bird bursts out of cover. Each warning is the same sound every time, so you can learn it.
+- Hogs grunt and gators bellow now and then from where they are, so you can hear one before you see it, though never one hidden deep in cover.
+- The swamp has a background now: frogs and crickets at night, cicadas at midday, birds and frogs at dawn and dusk. The call (6) sounds like a deer.
+
 ## Interface
 
+- Prep, the journal, the photos, the wall and the launch make small sounds: a pick, a page turned, cash banked, and a bell when the Warden has a word.
+
 ## Fixes
+
+- The prompts name the key to press. "B  TAKE THE DEER" now reads "X  TAKE THE DEER" at the keyboard (B on a gamepad), and Enter and Start are named the same way.
 
 # v0.1 · 2026-12-13
 

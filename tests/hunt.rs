@@ -422,6 +422,60 @@ fn the_prep_and_home_screens_draw() {
     }
 }
 
+/// The texts drawn under `tag`, their buttons named for `device`.
+fn texts(list: &DrawList, tag: &str, device: Device) -> Vec<String> {
+    let mut list = list.clone();
+    list.name_buttons(device);
+    list.tagged(tag)
+        .filter_map(|command| match &command.op {
+            Op::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_prompts_name_the_buttons_the_player_presses() {
+    // `b` is X at the keyboard: a prompt that said B sent players to a key
+    // the game never reads.
+    let mut world = world("hunt");
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    let keys = texts(&list, "prompt", Device::Keyboard);
+    assert!(keys.contains(&"X  HEAD HOME".to_string()), "{keys:?}");
+    let pad = texts(&list, "prompt", Device::Pad);
+    assert!(pad.contains(&"B  HEAD HOME".to_string()), "{pad:?}");
+
+    step(&mut world, B);
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    let home = texts(&list, "home", Device::Keyboard);
+    assert!(
+        home.contains(&"Enter FOR THE NEXT HUNT".to_string()),
+        "{home:?}"
+    );
+
+    let mut list = DrawList::new();
+    at_prep().draw(&mut list);
+    let launch = texts(&list, "launch_prompt", Device::Pad);
+    assert!(
+        launch.contains(&"Start TO LAUNCH THE BOAT".to_string()),
+        "{launch:?}"
+    );
+
+    // Beside a body.
+    let mut world = common::world("deer");
+    let id = kill_first(&mut world, Species::Deer, Weapon::Knife);
+    let body = world.animal(id).expect("the body").pos;
+    put_hunter(&mut world, body + vec2(12.0, 0.0));
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    let keys = texts(&list, "prompt", Device::Keyboard);
+    assert!(keys.contains(&"X  TAKE THE DEER".to_string()), "{keys:?}");
+    let taken = step(&mut world, B);
+    assert!(taken.iter().any(|e| matches!(e, Event::Took { .. })));
+}
+
 #[test]
 fn the_way_home_points_at_the_boat_once_it_is_off_the_screen() {
     let mut world = world("hunt");

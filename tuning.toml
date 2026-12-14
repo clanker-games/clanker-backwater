@@ -481,6 +481,18 @@ drag = 2.0
 brood = [2, 3]
 nest = 5.0
 
+# The animals' voices and the swamp's background (voices.rs): sounds only. A
+# voice is not given twice by one animal within `again` seconds, a warning's
+# aside; a grazing hog grunts about every `hog_idle` seconds and a gator bellows
+# about every `gator_idle`, unless more than `hidden` hidden in cover; a clip of
+# the part of the day's background plays every `ambient_gap` seconds.
+[voices]
+again = 2.0
+hog_idle = 14.0
+gator_idle = 35.0
+ambient_gap = [4.0, 11.0]
+hidden = 0.5
+
 # `cash` is what an animal's meat and hide fetch at the launch, in dollars.
 # `body_time` is the seconds a body lies before the swamp takes it.
 [species]

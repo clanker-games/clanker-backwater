@@ -627,10 +627,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
         y += 16.0;
     }
-    let hint = "ARROWS OR 1-6 TURN THE PAGE   ENTER OR 0 CLOSES";
+    let hint = "ARROWS OR 1-6 TURN THE PAGE   {start} OR 0 CLOSES";
     say_small(
         d,
-        vec2((w - hint.len() as f32 * 8.0) / 2.0, h - 30.0),
+        vec2((w - buttons::shown_len(hint) as f32 * 8.0) / 2.0, h - 30.0),
         hint,
         CREAM,
         "journal",

@@ -49,6 +49,7 @@ pub mod tags;
 pub mod terrain;
 pub mod tools;
 pub mod trophies;
+pub mod voices;
 pub mod weapons;
 pub mod wind;
 
@@ -127,6 +128,7 @@ pub struct Tuning {
     pub enraged: daytime::Variant,
     /// The notables, the named three, the cameras and the wall (M8).
     pub trophies: trophies::TrophiesTuning,
+    pub voices: voices::VoicesTuning,
     pub species: SpeciesTable,
 }
 
@@ -141,12 +143,43 @@ impl Default for Tuning {
     }
 }
 
+/// A footfall's sound: a sneak's is soft anywhere; a walk's or a sprint's is
+/// the ground's.
+pub fn step_sound(gait: hunter::Gait, ground: terrain::Ground) -> &'static str {
+    use terrain::Ground;
+    if gait == hunter::Gait::Sneak {
+        return "step_soft";
+    }
+    match ground {
+        Ground::Water | Ground::Shallows => "step_water",
+        Ground::Mud => "step_mud",
+        Ground::Boardwalk => "step_wood",
+        Ground::Brush => "step_brush",
+        Ground::Grass | Ground::Woods | Ground::Trail => "step",
+    }
+}
+
 /// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
     /// The hunter rolled.
     Rolled,
+    /// An animal's voice, from where it stands (`voices.rs`).
+    Voice {
+        sound: &'static str,
+        x: f32,
+        y: f32,
+    },
+    /// A clip of the swamp's background, with no place.
+    Ambient {
+        sound: &'static str,
+    },
+    /// A footfall: once a stride, in this gait, on this ground.
+    Stepped {
+        gait: hunter::Gait,
+        ground: terrain::Ground,
+    },
     /// Something hit the water hard enough to hear: the hunter rolling in it, or
     /// the gator lunging out of it.
     Splashed {
@@ -376,6 +409,8 @@ pub struct World {
     pub tuning: Tuning,
     /// The hunt's supplies (M7).
     pub tools: tools::Tools,
+    /// The animals' voices and the background.
+    pub voices: voices::Voices,
     pub ids: Ids,
     /// Prep, the hunt or home, and the step it began on.
     pub phase: Phase,
@@ -516,6 +551,7 @@ impl World {
             arms: Arms::new(&tuning.weapons, tuning.revolver.rounds, bank.loadout),
             prep: Prep::new(bank.loadout, daytime, region, launch_index),
             tools: tools::Tools::new(&tuning.tools),
+            voices: voices::Voices::new(seed),
             tuning,
             ids: Ids::default(),
             phase,
@@ -662,6 +698,126 @@ impl Game for World {
             name: "sounds.toml",
             bytes: include_bytes!("../assets/sounds.toml"),
         },
+        AssetFile {
+            name: "bird_flush.wav",
+            bytes: include_bytes!("../assets/bird_flush.wav"),
+        },
+        AssetFile {
+            name: "dawn_swamp_1.wav",
+            bytes: include_bytes!("../assets/dawn_swamp_1.wav"),
+        },
+        AssetFile {
+            name: "dawn_swamp_2.wav",
+            bytes: include_bytes!("../assets/dawn_swamp_2.wav"),
+        },
+        AssetFile {
+            name: "dawn_swamp_3.wav",
+            bytes: include_bytes!("../assets/dawn_swamp_3.wav"),
+        },
+        AssetFile {
+            name: "dawn_swamp_4.wav",
+            bytes: include_bytes!("../assets/dawn_swamp_4.wav"),
+        },
+        AssetFile {
+            name: "day_insects_1.wav",
+            bytes: include_bytes!("../assets/day_insects_1.wav"),
+        },
+        AssetFile {
+            name: "day_insects_2.wav",
+            bytes: include_bytes!("../assets/day_insects_2.wav"),
+        },
+        AssetFile {
+            name: "day_insects_3.wav",
+            bytes: include_bytes!("../assets/day_insects_3.wav"),
+        },
+        AssetFile {
+            name: "day_insects_4.wav",
+            bytes: include_bytes!("../assets/day_insects_4.wav"),
+        },
+        AssetFile {
+            name: "deer_alarm.wav",
+            bytes: include_bytes!("../assets/deer_alarm.wav"),
+        },
+        AssetFile {
+            name: "game_call.wav",
+            bytes: include_bytes!("../assets/game_call.wav"),
+        },
+        AssetFile {
+            name: "gator_bellow_1.wav",
+            bytes: include_bytes!("../assets/gator_bellow_1.wav"),
+        },
+        AssetFile {
+            name: "gator_bellow_2.wav",
+            bytes: include_bytes!("../assets/gator_bellow_2.wav"),
+        },
+        AssetFile {
+            name: "gator_hiss.wav",
+            bytes: include_bytes!("../assets/gator_hiss.wav"),
+        },
+        AssetFile {
+            name: "hog_grunt_1.wav",
+            bytes: include_bytes!("../assets/hog_grunt_1.wav"),
+        },
+        AssetFile {
+            name: "hog_grunt_2.wav",
+            bytes: include_bytes!("../assets/hog_grunt_2.wav"),
+        },
+        AssetFile {
+            name: "hog_grunt_3.wav",
+            bytes: include_bytes!("../assets/hog_grunt_3.wav"),
+        },
+        AssetFile {
+            name: "hog_grunt_4.wav",
+            bytes: include_bytes!("../assets/hog_grunt_4.wav"),
+        },
+        AssetFile {
+            name: "hog_grunt_5.wav",
+            bytes: include_bytes!("../assets/hog_grunt_5.wav"),
+        },
+        AssetFile {
+            name: "hog_grunt_6.wav",
+            bytes: include_bytes!("../assets/hog_grunt_6.wav"),
+        },
+        AssetFile {
+            name: "hog_squeal.wav",
+            bytes: include_bytes!("../assets/hog_squeal.wav"),
+        },
+        AssetFile {
+            name: "night_frogs_1.wav",
+            bytes: include_bytes!("../assets/night_frogs_1.wav"),
+        },
+        AssetFile {
+            name: "night_frogs_2.wav",
+            bytes: include_bytes!("../assets/night_frogs_2.wav"),
+        },
+        AssetFile {
+            name: "night_frogs_3.wav",
+            bytes: include_bytes!("../assets/night_frogs_3.wav"),
+        },
+        AssetFile {
+            name: "night_frogs_4.wav",
+            bytes: include_bytes!("../assets/night_frogs_4.wav"),
+        },
+        AssetFile {
+            name: "night_insects_1.wav",
+            bytes: include_bytes!("../assets/night_insects_1.wav"),
+        },
+        AssetFile {
+            name: "night_insects_2.wav",
+            bytes: include_bytes!("../assets/night_insects_2.wav"),
+        },
+        AssetFile {
+            name: "night_insects_3.wav",
+            bytes: include_bytes!("../assets/night_insects_3.wav"),
+        },
+        AssetFile {
+            name: "night_insects_4.wav",
+            bytes: include_bytes!("../assets/night_insects_4.wav"),
+        },
+        AssetFile {
+            name: "snake_hiss.wav",
+            bytes: include_bytes!("../assets/snake_hiss.wav"),
+        },
     ];
 
     type Tuning = Tuning;
@@ -744,6 +900,7 @@ impl Game for World {
             }
             // The animals go on about their business round the body.
             animals::step(self, events);
+            voices::step(self, first, events);
             self.prev_input = *input;
             return;
         }
@@ -780,6 +937,7 @@ impl Game for World {
         camera::follow(self);
         cover::step(self, first, events);
         journal::watch(self, first, events);
+        voices::step(self, first, events);
         self.prev_input = *input;
     }
 
@@ -924,7 +1082,12 @@ impl Game for World {
                 weapon: Weapon::Rifle,
                 ..
             } => Some("rifle"),
+            Event::Shot {
+                weapon: Weapon::Revolver,
+                ..
+            } => Some("revolver"),
             Event::Shot { .. } => Some("shotgun"),
+            Event::Stepped { gait, ground } => Some(step_sound(*gait, *ground)),
             Event::BoltWorked => Some("bolt"),
             Event::Slashed => Some("slash"),
             Event::Thrust => Some("thrust"),
@@ -932,13 +1095,48 @@ impl Game for World {
             Event::Hurt { .. } | Event::Died => Some("hurt"),
             Event::Rolled => Some("roll"),
             Event::Splashed { .. } => Some("splash"),
+            Event::Seized { .. } => Some("seized"),
+            Event::Threw => Some("throw"),
+            Event::Speared { .. } => Some("spear_hit"),
+            Event::SpearFell { .. } => Some("spear_fall"),
+            Event::PulledSpear { .. } => Some("pull"),
+            Event::SetTrap { .. } => Some("trap_set"),
+            Event::TrapSprung { .. } => Some("trap_snap"),
+            Event::Baited { .. } => Some("bait"),
+            Event::Called { .. } => Some("game_call"),
+            Event::Voice { sound, .. } | Event::Ambient { sound } => Some(sound),
+            Event::MuddedUp => Some("mud"),
+            Event::Tossed => Some("toss"),
+            Event::Took { .. } => Some("take"),
+            Event::Launched { .. } => Some("launch"),
+            Event::Returned { .. } | Event::TagBought { .. } | Event::CameraBought { .. } => {
+                Some("coin")
+            }
+            Event::Poached { .. } | Event::Warden { .. } => Some("warden"),
+            Event::Wrote { .. } => Some("write"),
+            Event::JournalOpened { .. }
+            | Event::JournalClosed
+            | Event::PhotosOpened { .. }
+            | Event::WallOpened
+            | Event::LookClosed => Some("page"),
+            Event::Picked { .. }
+            | Event::PutBack { .. }
+            | Event::PickedTime { .. }
+            | Event::PickedLaunch { .. }
+            | Event::PickedRegion { .. } => Some("tick"),
             _ => None,
         }
     }
 
     fn sound_at(event: &Event) -> Option<(f32, f32)> {
         match *event {
-            Event::Shot { x, y, .. } | Event::Splashed { x, y } => Some((x, y)),
+            Event::Shot { x, y, .. }
+            | Event::Splashed { x, y }
+            | Event::SpearFell { x, y }
+            | Event::SetTrap { x, y }
+            | Event::Baited { x, y }
+            | Event::Called { x, y }
+            | Event::Voice { x, y, .. } => Some((x, y)),
             _ => None,
         }
     }

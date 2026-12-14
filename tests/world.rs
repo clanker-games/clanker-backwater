@@ -169,3 +169,87 @@ fn the_clearing_brings_a_new_animal_in_through_the_woods_far_from_the_hunter() {
         "{away} yards off"
     );
 }
+
+/// The sounds an event list plays, by name.
+fn heard(events: &[backwater::Event]) -> Vec<&'static str> {
+    events.iter().filter_map(World::sound).collect()
+}
+
+#[test]
+fn every_sound_the_game_names_is_in_the_assets_and_every_asset_is_named() {
+    let assets = engine::assets::Assets::of::<World>().expect("the assets load");
+    let source = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs"))
+        .expect("lib.rs");
+    // The names in `step_sound` and `Game::sound`, as the source writes them.
+    let start = source.find("pub fn step_sound").expect("step_sound");
+    let sound_fn = source.find("fn sound(event").expect("Game::sound");
+    let end = source[sound_fn..].find("fn sound_at").expect("sound_at") + sound_fn;
+    let mut named: Vec<&str> = Vec::new();
+    for part in [
+        &source[start
+            ..start
+                + source[start..]
+                    .find(
+                        "
+}",
+                    )
+                    .expect("its end")],
+        &source[sound_fn..end],
+    ] {
+        for piece in part.split('"').skip(1).step_by(2) {
+            named.push(piece);
+        }
+    }
+    // And the voices' and the background's, in `voices.rs`.
+    let voices =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/voices.rs"))
+            .expect("voices.rs");
+    named.extend(voices.split('"').skip(1).step_by(2));
+    named.sort();
+    named.dedup();
+    for name in &named {
+        assert!(
+            assets.sound(name).is_some(),
+            "`{name}` is not in sounds.toml"
+        );
+    }
+    for sound in assets.sounds() {
+        assert!(
+            named.contains(&sound.name.as_str()),
+            "`{}` is in sounds.toml but no event plays it",
+            sound.name
+        );
+    }
+}
+
+#[test]
+fn the_hunter_s_steps_are_heard_softly_when_he_sneaks() {
+    use backwater::hunter::Gait;
+    let right = Input {
+        right: true,
+        ..Input::NONE
+    };
+    let mut world = world("empty");
+    let walked = heard(&hold(&mut world, right, 60));
+    assert!(
+        walked.iter().filter(|s| **s == "step").count() >= 2,
+        "{walked:?}"
+    );
+
+    let mut world = common::world("empty");
+    let sneak = Input {
+        shift: true,
+        ..right
+    };
+    let sneaked = heard(&hold(&mut world, sneak, 60));
+    assert!(sneaked.contains(&"step_soft"), "{sneaked:?}");
+    assert!(!sneaked.contains(&"step"), "{sneaked:?}");
+
+    // Each ground has its own step, and the sneak's is soft on all of them.
+    let step = backwater::step_sound;
+    assert_eq!(step(Gait::Walk, Ground::Shallows), "step_water");
+    assert_eq!(step(Gait::Sprint, Ground::Mud), "step_mud");
+    assert_eq!(step(Gait::Walk, Ground::Boardwalk), "step_wood");
+    assert_eq!(step(Gait::Walk, Ground::Brush), "step_brush");
+    assert_eq!(step(Gait::Sneak, Ground::Shallows), "step_soft");
+}

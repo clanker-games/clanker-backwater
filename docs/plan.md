@@ -6,6 +6,13 @@ The milestones are in `design.md`. This is where the work stands.
 
 **M8, trophies, is built and tested headless on top of M1 to M7, so every milestone in `design.md` is in, without M7's coyote, and none of the eight has been played yet.** The game begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
 
+### Sound pass, 2026-12-14
+
+- **The prompts name the key** (the engine's A149 marks, `{a}`, `{b}`, `{start}`): the owner pressed the keyboard's B for "B  TAKE THE DEER", but `b` is X. Every prompt and hint is a mark now, measured by `buttons::shown_len`.
+- **Layered sounds** (`sounds.toml`) for footsteps (`Stepped`, by ground, and soft for a sneak), the revolver, the spear, the trap, bait, mud, the toss, taking a body, the gator's bite, the boat, cash, the Warden, the journal and prep's picks.
+- **Recordings** (`voices.rs`, `*.wav`, `CREDITS.txt`), the owner's keeps from `sound_pick.py`: one fixed voice a warning (the hog's squeal, the gator's hiss and lunge, the snake's hiss for the cottonmouth and the turtle, the deer's alarm, the flushed bird), the call, a grazing hog's six grunts and a gator's two bellows now and then from where it is, never deep in cover, and a background of 4 clips a part of the day (night has 8: frogs and crickets). The rabbit is silent: the library had no rabbit call. The deer's alarm is a stag's roar, as the library has no snort.
+- Checked: the sounds' numbers with `cargo sim sound`, a mix of a minute of hunting (peak 0.83, no clipping; the background under the steps), and `tests/voices.rs`. Not heard by anyone yet.
+
 ### Stands of trees
 
 - Asked for by the owner, 2026-12-12, after a check of the three maps against the canopy and cover: grow the Shallows' tree island into a real stand, add a second in the west meadow, and let some deer bed in the trees at midday.
