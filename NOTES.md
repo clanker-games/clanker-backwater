@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.2 · 2026-12-15
+
+## Gameplay
+
 - Your footsteps can be heard now, on grass, in the shallows, in mud, on the boardwalk and through the brush, and barely at all when you sneak.
 - The revolver, the spear, traps, bait, mud, the grass toss, taking a body and the gator's bite all have sounds of their own.
 - The animals have voices: a hog squeals as it squares up, a gator hisses before it lunges and bellows as it comes, snakes and turtles hiss, a deer gives its alarm, and a bird bursts out of cover. Each warning is the same sound every time, so you can learn it.
