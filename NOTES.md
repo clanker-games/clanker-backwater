@@ -15,6 +15,16 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+# v0.3 · 2026-12-16
+
+## Interface
+
+- Backwater runs on Macs with Apple silicon: download the macOS zip, or install it from the launcher.
+
+## Fixes
+
+- The browser version no longer shows a black screen in a browser that has WebGPU but cannot use it, as on some phones; it draws with WebGL2 there.
+
 # v0.2 · 2026-12-15
 
 ## Gameplay
