@@ -185,6 +185,34 @@ shake_hurt = 4.0
 shake_time = 0.15
 hurt_edge = 0.3
 
+# The rifle's scoped shot, placed (src/shot_view.rs): with the scope up, a
+# bullet that would meet one of `species` in sight opens a side view of it
+# across the screen, the hunt slowed to `slow` behind it, and the player has
+# `window` seconds to click where the shot lands. No click and it lands at
+# `late`. `on = false` and every scoped shot lands at once, as before.
+[shot_view]
+on = true
+window = 0.8
+slow = 0.15
+linger = 0.35
+sway = 14.0
+late = "gut"
+species = ["deer", "hog", "gator"]
+# The harm of each place, times the rifle's (before armor, which still counts).
+head = 2.5
+vitals = 2.0
+shoulder = 1.0
+gut = 0.6
+leg = 0.4
+tail = 0.4
+# A shoulder shot staggers it this long; a gut shot bleeds it `gut_bleed` hit
+# points a second for `gut_bleed_for` seconds; a leg shot leaves it at most
+# `lame` of its pace, for good.
+shoulder_stagger = 0.9
+gut_bleed = 0.4
+gut_bleed_for = 10.0
+lame = 0.55
+
 # Granddaddy's scoped rifle (M3): one bullet, far, loud, then the bolt. The
 # scope, on the right button, slides the view toward the pointer.
 [rifle]

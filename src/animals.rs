@@ -897,10 +897,6 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
     let hurts = world.hunter.hurts;
     let tick = world.tick;
     let row = world.row_of(&world.animals[index]);
-    let daytime_rep = crate::daytime::rep(world);
-    let clean_bonus = world.tuning.weapons.clean_bonus;
-    let species = world.animals[index].species;
-    let tagged = crate::tags::tagged(&world.bank, &world.tuning.species, species);
     let animal = &mut world.animals[index];
     if !animal.alive() {
         return;
@@ -929,42 +925,7 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
     let animal = &mut world.animals[index];
     animal.hp -= damage;
     if animal.hp <= 0.0 {
-        animal.hp = 0.0;
-        animal.state = State::Dead;
-        animal.timer = 0;
-        let loudest = animal.loudest.unwrap_or(weapon);
-        let clean = hurts == animal.hurts_at;
-        let mut rep = row.rep as f32 * world.tuning.weapons.multiplier(loudest);
-        if clean {
-            rep *= clean_bonus;
-        }
-        // The part of the day: a kill at night earns more (design,
-        // "Progression").
-        rep *= daytime_rep;
-        let rep = rep.round() as u32;
-        let id = animal.id;
-        let trophy = animal.trophy;
-        animal.under = 0;
-        animal.rise = None;
-        animal.kill = Some(Kill {
-            rep,
-            weapon: loudest,
-            clean,
-            poached: !tagged,
-        });
-        events.push(Event::Killed {
-            animal: id,
-            species,
-            rep,
-            weapon: loudest,
-            clean,
-        });
-        if let Some(trophy) = trophy {
-            world.outcomes.push(Outcome::Felled(trophy));
-        }
-        if !tagged {
-            crate::tags::poached(world, id, species, events);
-        }
+        die(world, index, weapon, events);
         return;
     }
     match animal.species {
@@ -990,6 +951,70 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
                 animal.begin(State::Alert, events);
             }
         }
+    }
+}
+
+/// The animal at `index` is dead: its kill, worth the reputation of the
+/// loudest weapon of its encounter, and its trophy and tag.
+fn die(world: &mut World, index: usize, weapon: Weapon, events: &mut Vec<Event>) {
+    let hurts = world.hunter.hurts;
+    let row = world.row_of(&world.animals[index]);
+    let daytime_rep = crate::daytime::rep(world);
+    let clean_bonus = world.tuning.weapons.clean_bonus;
+    let species = world.animals[index].species;
+    let tagged = crate::tags::tagged(&world.bank, &world.tuning.species, species);
+    let animal = &mut world.animals[index];
+    animal.hp = 0.0;
+    animal.state = State::Dead;
+    animal.timer = 0;
+    animal.bleed = 0.0;
+    animal.bled = 0.0;
+    let loudest = animal.loudest.unwrap_or(weapon);
+    let clean = hurts == animal.hurts_at;
+    let mut rep = row.rep as f32 * world.tuning.weapons.multiplier(loudest);
+    if clean {
+        rep *= clean_bonus;
+    }
+    // The part of the day: a kill at night earns more (design,
+    // "Progression").
+    rep *= daytime_rep;
+    let rep = rep.round() as u32;
+    let id = animal.id;
+    let trophy = animal.trophy;
+    animal.under = 0;
+    animal.rise = None;
+    animal.kill = Some(Kill {
+        rep,
+        weapon: loudest,
+        clean,
+        poached: !tagged,
+    });
+    events.push(Event::Killed {
+        animal: id,
+        species,
+        rep,
+        weapon: loudest,
+        clean,
+    });
+    if let Some(trophy) = trophy {
+        world.outcomes.push(Outcome::Felled(trophy));
+    }
+    if !tagged {
+        crate::tags::poached(world, id, species, events);
+    }
+}
+
+/// A wound bleeding the animal at `index` of `amount` hit points: no blow, no
+/// reaction, and its death counted as the blow's that opened it.
+pub fn bleed(world: &mut World, index: usize, amount: f32, events: &mut Vec<Event>) {
+    let animal = &mut world.animals[index];
+    if !animal.alive() || amount <= 0.0 {
+        return;
+    }
+    animal.hp -= amount;
+    if animal.hp <= 0.0 {
+        let weapon = animal.loudest.unwrap_or(Weapon::Rifle);
+        die(world, index, weapon, events);
     }
 }
 

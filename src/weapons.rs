@@ -263,7 +263,7 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
     }
 
     match arms.held {
-        Weapon::Rifle => crate::rifle::step(world, pressed, events),
+        Weapon::Rifle => crate::rifle::step(world, input, pressed, events),
         Weapon::Shotgun => {
             if pressed.mouse_left && arms.gap == 0 {
                 if arms.shells > 0 {

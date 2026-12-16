@@ -296,7 +296,7 @@ pub fn step(world: &mut World, first: usize, events: &[Event]) {
             pace *= tuning.stagger_speed;
         }
         animal.pace = pace;
-        animal.limping = wounded || animal.lame < 1.0;
+        animal.limping = wounded || animal.lame < 1.0 || animal.bled > 0.0;
         let every = steps(tuning.drip_every).max(1);
         if animal.alive() && animal.limping && (tick + animal.id).is_multiple_of(every) {
             bursts.push(Burst::new(DROP, animal.pos, tick, animal.id ^ 0xd209));

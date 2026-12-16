@@ -45,6 +45,7 @@ pub mod revolver;
 pub mod rifle;
 pub mod scenarios;
 pub mod scent;
+pub mod shot_view;
 pub mod spear;
 pub mod tags;
 pub mod terrain;
@@ -111,6 +112,7 @@ pub struct Tuning {
     pub weapons: WeaponsTuning,
     /// How a hit feels: the freeze, the flash, the shove, the shake.
     pub impact: impact::ImpactTuning,
+    pub shot_view: shot_view::ShotViewTuning,
     pub rifle: RifleTuning,
     /// M7's revolver and spear.
     pub revolver: revolver::RevolverTuning,
@@ -188,6 +190,11 @@ pub enum Event {
     Splashed {
         x: f32,
         y: f32,
+    },
+    /// A scoped rifle shot placed on an animal in the side view.
+    Placed {
+        animal: u32,
+        zone: shot_view::Zone,
     },
     /// A gun fired, from `x`, `y`.
     Shot {
@@ -479,6 +486,9 @@ pub struct World {
     /// The hit freeze, the camera's shake and the red edge of a hurt.
     #[serde(default)]
     pub feel: impact::Feel,
+    /// The rifle's scoped shot placed in a side view (`shot_view.rs`).
+    #[serde(default)]
+    pub shot_view: shot_view::ShotView,
 }
 
 impl World {
@@ -592,6 +602,7 @@ impl World {
             looking: None,
             flushes: Vec::new(),
             feel: impact::Feel::default(),
+            shot_view: shot_view::ShotView::default(),
         };
         if phase == Phase::Hunt {
             scenarios::build(&mut world, start);
@@ -661,6 +672,191 @@ fn draw_plume(world: &World, d: &mut DrawList) {
         .stroke(&points, 1.0, color)
         .closed()
         .tag("plume", 0);
+}
+
+impl World {
+    /// One step of the world past the journal, the freeze and the shot view.
+    /// `first` is the first of this step's events, for the systems that read
+    /// them: earlier than the end where the shot view placed a shot this frame.
+    fn run(&mut self, input: &Input, pressed: Input, events: &mut Vec<Event>, first: usize) {
+        self.tick += 1;
+        self.bursts.retain(|burst| !burst.finished(self.tick));
+        self.noises.begin_step(&self.tuning.noise);
+
+        match self.phase {
+            Phase::Prep => {
+                if prep::step(self, &pressed, events) {
+                    if let Some(loadout) = self.prep.loadout() {
+                        self.bank.loadout = loadout;
+                    }
+                    self.bank.daytime = self.prep.part;
+                    self.bank.launch = self.prep.launch;
+                    self.bank.region = self.prep.region;
+                    let loadout = self.bank.loadout;
+                    // The hunt has the wind prep showed.
+                    let wind = self.wind.clone();
+                    self.renew("hunt", input);
+                    self.wind = wind;
+                    events.push(Event::Launched { loadout });
+                    return;
+                }
+                // Another region picked: its map, and its first launch.
+                if self.prep.region != self.region {
+                    let region = self.prep.region;
+                    self.put_in(region, self.prep.launch);
+                    self.prep.launch = self.launch_index;
+                }
+                self.prev_input = *input;
+                return;
+            }
+            Phase::Home => {
+                if pressed.start && hunt::screen_done(self) {
+                    self.renew("prep", input);
+                    events.push(Event::Prepping);
+                    return;
+                }
+                self.prev_input = *input;
+                return;
+            }
+            Phase::Hunt => {}
+        }
+
+        self.wind.step(self.tick, &self.tuning.wind, events);
+        daytime::step(self, events);
+        if self.hunter.dead {
+            hunt::died(self, events);
+            self.hunter.dead_for += 1;
+            if pressed.start && self.hunter.dead_for > steps(self.tuning.hunt.screen_wait) {
+                if self.tuning.start == "prep" {
+                    self.renew("prep", input);
+                    events.push(Event::Prepping);
+                } else {
+                    let scenario = self.scenario.clone();
+                    self.renew(&scenario, input);
+                    events.push(Event::Restarted);
+                }
+                return;
+            }
+            // The animals go on about their business round the body.
+            animals::step(self, events);
+            impact::step(self, first, events);
+            voices::step(self, first, events);
+            self.prev_input = *input;
+            return;
+        }
+
+        let map_rect = self.map_rect();
+        hunter::step(
+            &mut self.hunter,
+            input,
+            &self.prev_input,
+            &self.map,
+            map_rect,
+            self.camera,
+            &self.tuning.hunter,
+            &self.tuning.terrain,
+            &mut self.noises,
+            events,
+        );
+        let mut pressed = pressed;
+        if hunt::interact(self, &pressed, events) {
+            pressed.b = false;
+        }
+        if self.phase != Phase::Hunt {
+            self.prev_input = *input;
+            return;
+        }
+        wind::toss(self, &pressed, events);
+        weapons::step(self, input, &pressed, events);
+        tools::step(self, &pressed, events);
+        animals::step(self, events);
+        impact::step(self, first, events);
+        shot_view::after(self, events);
+        if self.hunter.dead {
+            hunt::died(self, events);
+        }
+        scenarios::refill(self, events);
+        camera::follow(self);
+        cover::step(self, first, events);
+        journal::watch(self, first, events);
+        voices::step(self, first, events);
+        self.prev_input = *input;
+    }
+
+    fn draw_world(&self, d: &mut DrawList) {
+        d.clear(self.tuning.bg_color);
+        // The camera shakes at a hit, a kill and a hurt (`impact.rs`).
+        let camera = self.camera + impact::shake(self);
+        d.camera(camera);
+        d.tiles(&self.map);
+        let (w, h) = Self::CANVAS_SIZE;
+        let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
+        canopy::draw(self, view, d);
+        hunt::draw_launch(self, d);
+        if self.phase == Phase::Prep {
+            d.camera(Vec2::ZERO);
+            prep::draw(self, d);
+            trophies::draw(self, d);
+            journal::draw(self, d);
+            return;
+        }
+        terrain::draw_shine(&self.map, view, self.tick, d);
+        tags::draw_warden(self, d);
+        // Out of full day the world is under the lights (M6), and the noise,
+        // the shots, the eyes and the marks are drawn over them, unlit, so the
+        // dark hides no warning.
+        let lit = daytime::lit(&daytime::light(self));
+        if !lit {
+            noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
+        }
+        animals::draw_shadows(self, d);
+        hunter::draw_shadow(&self.hunter, d);
+        // Under the trees the hunter is drawn under the ring's crowns, and the
+        // animals over them, as they always are over the trees.
+        let under = canopy::ring(self).is_some();
+        if under {
+            hunter::draw(&self.hunter, &self.arms, d);
+            canopy::draw_ring(self, view, d);
+        }
+        animals::draw(self, d);
+        cover::draw_rustles(self, d);
+        trophies::draw_bubbles(self, d);
+        tools::draw(self, d);
+        spear::draw(self, d);
+        if !under {
+            hunter::draw(&self.hunter, &self.arms, d);
+        }
+        cover::draw_flushes(self, d);
+        if !lit {
+            weapons::draw(&self.arms, self.tick, d);
+        }
+        for burst in &self.bursts {
+            burst.draw(d, self.tick);
+        }
+        wind::draw_drift(self, d);
+        daytime::draw_light(self, d);
+        daytime::draw_glow(self, d);
+        if lit {
+            noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
+            weapons::draw(&self.arms, self.tick, d);
+            daytime::draw_eyes(self, d);
+        }
+        animals::draw_marks(self, d);
+        shot_view::draw_label(self, d);
+        trophies::draw_names(self, d);
+        animals::draw_rings(self, d);
+        draw_plume(self, d);
+        d.camera(Vec2::ZERO);
+        impact::draw_edge(self, d);
+        if self.phase == Phase::Home {
+            hud::draw_home(self, d);
+        } else {
+            hud::draw(self, d);
+            journal::draw_jots(self, d);
+            shot_view::draw(self, d);
+        }
+        journal::draw(self, d);
+    }
 }
 
 impl Game for World {
@@ -851,183 +1047,27 @@ impl Game for World {
         if self.phase == Phase::Hunt && impact::frozen(self) {
             return;
         }
+        // The rifle's shot view (`shot_view.rs`): the hunt goes on slowed
+        // behind it, the hunter's hands off but for the scope, until the shot
+        // is placed and shown.
+        if self.phase == Phase::Hunt && shot_view::is_open(self) {
+            let hands = shot_view::hands_off(self);
+            let first = events.len();
+            if shot_view::step(self, input, &pressed, events) {
+                self.prev_input = hands;
+                let none = hands.newly_pressed(&hands);
+                self.run(&hands, none, events, first);
+            }
+            self.prev_input = *input;
+            return;
+        }
         let first = events.len();
-        self.tick += 1;
-        self.bursts.retain(|burst| !burst.finished(self.tick));
-        self.noises.begin_step(&self.tuning.noise);
-
-        match self.phase {
-            Phase::Prep => {
-                if prep::step(self, &pressed, events) {
-                    if let Some(loadout) = self.prep.loadout() {
-                        self.bank.loadout = loadout;
-                    }
-                    self.bank.daytime = self.prep.part;
-                    self.bank.launch = self.prep.launch;
-                    self.bank.region = self.prep.region;
-                    let loadout = self.bank.loadout;
-                    // The hunt has the wind prep showed.
-                    let wind = self.wind.clone();
-                    self.renew("hunt", input);
-                    self.wind = wind;
-                    events.push(Event::Launched { loadout });
-                    return;
-                }
-                // Another region picked: its map, and its first launch.
-                if self.prep.region != self.region {
-                    let region = self.prep.region;
-                    self.put_in(region, self.prep.launch);
-                    self.prep.launch = self.launch_index;
-                }
-                self.prev_input = *input;
-                return;
-            }
-            Phase::Home => {
-                if pressed.start && hunt::screen_done(self) {
-                    self.renew("prep", input);
-                    events.push(Event::Prepping);
-                    return;
-                }
-                self.prev_input = *input;
-                return;
-            }
-            Phase::Hunt => {}
-        }
-
-        self.wind.step(self.tick, &self.tuning.wind, events);
-        daytime::step(self, events);
-        if self.hunter.dead {
-            hunt::died(self, events);
-            self.hunter.dead_for += 1;
-            if pressed.start && self.hunter.dead_for > steps(self.tuning.hunt.screen_wait) {
-                if self.tuning.start == "prep" {
-                    self.renew("prep", input);
-                    events.push(Event::Prepping);
-                } else {
-                    let scenario = self.scenario.clone();
-                    self.renew(&scenario, input);
-                    events.push(Event::Restarted);
-                }
-                return;
-            }
-            // The animals go on about their business round the body.
-            animals::step(self, events);
-            impact::step(self, first, events);
-            voices::step(self, first, events);
-            self.prev_input = *input;
-            return;
-        }
-
-        let map_rect = self.map_rect();
-        hunter::step(
-            &mut self.hunter,
-            input,
-            &self.prev_input,
-            &self.map,
-            map_rect,
-            self.camera,
-            &self.tuning.hunter,
-            &self.tuning.terrain,
-            &mut self.noises,
-            events,
-        );
-        let mut pressed = pressed;
-        if hunt::interact(self, &pressed, events) {
-            pressed.b = false;
-        }
-        if self.phase != Phase::Hunt {
-            self.prev_input = *input;
-            return;
-        }
-        wind::toss(self, &pressed, events);
-        weapons::step(self, input, &pressed, events);
-        tools::step(self, &pressed, events);
-        animals::step(self, events);
-        impact::step(self, first, events);
-        if self.hunter.dead {
-            hunt::died(self, events);
-        }
-        scenarios::refill(self, events);
-        camera::follow(self);
-        cover::step(self, first, events);
-        journal::watch(self, first, events);
-        voices::step(self, first, events);
-        self.prev_input = *input;
+        self.run(input, pressed, events, first);
     }
 
     fn draw(&self, d: &mut DrawList) {
-        d.clear(self.tuning.bg_color);
-        // The camera shakes at a hit, a kill and a hurt (`impact.rs`).
-        let camera = self.camera + impact::shake(self);
-        d.camera(camera);
-        d.tiles(&self.map);
-        let (w, h) = Self::CANVAS_SIZE;
-        let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
-        canopy::draw(self, view, d);
-        hunt::draw_launch(self, d);
-        if self.phase == Phase::Prep {
-            d.camera(Vec2::ZERO);
-            prep::draw(self, d);
-            trophies::draw(self, d);
-            journal::draw(self, d);
-            return;
-        }
-        terrain::draw_shine(&self.map, view, self.tick, d);
-        tags::draw_warden(self, d);
-        // Out of full day the world is under the lights (M6), and the noise,
-        // the shots, the eyes and the marks are drawn over them, unlit, so the
-        // dark hides no warning.
-        let lit = daytime::lit(&daytime::light(self));
-        if !lit {
-            noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
-        }
-        animals::draw_shadows(self, d);
-        hunter::draw_shadow(&self.hunter, d);
-        // Under the trees the hunter is drawn under the ring's crowns, and the
-        // animals over them, as they always are over the trees.
-        let under = canopy::ring(self).is_some();
-        if under {
-            hunter::draw(&self.hunter, &self.arms, d);
-            canopy::draw_ring(self, view, d);
-        }
-        animals::draw(self, d);
-        cover::draw_rustles(self, d);
-        trophies::draw_bubbles(self, d);
-        tools::draw(self, d);
-        spear::draw(self, d);
-        if !under {
-            hunter::draw(&self.hunter, &self.arms, d);
-        }
-        cover::draw_flushes(self, d);
-        if !lit {
-            weapons::draw(&self.arms, self.tick, d);
-        }
-        for burst in &self.bursts {
-            burst.draw(d, self.tick);
-        }
-        wind::draw_drift(self, d);
-        daytime::draw_light(self, d);
-        daytime::draw_glow(self, d);
-        if lit {
-            noise::draw(&self.noises, self.tick, &self.tuning.noise, d);
-            weapons::draw(&self.arms, self.tick, d);
-            daytime::draw_eyes(self, d);
-        }
-        animals::draw_marks(self, d);
-        trophies::draw_names(self, d);
-        animals::draw_rings(self, d);
-        draw_plume(self, d);
-        d.camera(Vec2::ZERO);
-        impact::draw_edge(self, d);
-        if self.phase == Phase::Home {
-            hud::draw_home(self, d);
-        } else {
-            hud::draw(self, d);
-            journal::draw_jots(self, d);
-        }
-        journal::draw(self, d);
+        self.draw_world(d);
     }
-
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {
         d.camera(Vec2::ZERO);
         hud::draw_cursor(self, pointer, d);
@@ -1091,6 +1131,7 @@ impl Game for World {
         wind::check(self)?;
         trophies::check(self)?;
         impact::check(self)?;
+        shot_view::check(self)?;
         animals::check(self)
     }
 
