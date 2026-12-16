@@ -6,6 +6,22 @@ The milestones are in `design.md`. This is where the work stands.
 
 **M8, trophies, is built and tested headless on top of M1 to M7, so every milestone in `design.md` is in, without M7's coyote, and none of the eight has been played yet.** The game begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
 
+### Combat feel, 2026-12-16
+
+- Asked for by the owner, 2026-12-16: combat doesn't feel great. Two parts, in order: a pass on how a blow feels, then a slowed side view for the rifle's scoped shot.
+- **Before**, a blow took hit points, put a small blood burst on the animal and, at a kill, the body down. Nothing else told the hunter it landed: no pause, no reaction until the animal's own state changed, no sound but the gun.
+- **Now** (`src/impact.rs`, `[impact]`): every blow, from any weapon, through `animals::harm`:
+  - **a freeze**: the hunt holds still `freeze` (0.05 s) at a hit and `freeze_kill` (0.1 s) at a kill. The input waits, so a button pressed in the freeze counts after it. Only in the hunt.
+  - **a flash**: the animal is drawn white for `flash` (0.1 s), in a layer, dissolved too when it is in cover.
+  - **a shove** away from the hunter, `push` yards a weapon (shotgun 2.5, rifle 1.5, spear 1.2, revolver 1.0, knife 0.6), less for a blow that takes less of its life (down to `push_least`), over `push_time`. A charging hog or a death-rolling gator gives only `push_charging` (0.15) of it. A shove keeps to the ground it is on, never puts a land animal into the deep water or the woods, nor a water animal out of the wet, and stays on the map.
+  - **a stagger**: a blow that does not kill turns the animal a little away (a flinch) and slows its walking to `stagger_speed` (0.35) for `stagger` (0.35 s), with a tremble. A charge or a lunge is never slowed, so the hog's charge and the roll are as they were.
+  - **a limp**: under `limp_below` (half) of its life an animal walks at `limp_speed` (0.75), bobs, and drips blood every `drip_every`.
+  - **blood** sprayed the way the blow went, more for a harder one, and **dust** kicked up behind a hard shove.
+  - **the shake**: the view jitters `shake_hit` pixels at a hit, `shake_kill` at a kill, `shake_hurt` when the hunter is hurt, when the red edge also shows for `hurt_edge`.
+  - **a muzzle flash** of sparks at every shot, and **a thud** (`hit`, a layered `thud`) at every hit. No animal voice was picked or added: those are the owner's.
+- Choices made: all of the above numbers; the freeze is the game's, not the engine's, so no engine change; the tests (`tests/common`, `tests/trophies.rs`) run with the freeze off, as they count steps after a blow, and `tests/impact.rs` turns it on.
+- 13 new tests in `tests/impact.rs`. `tests/pictures.rs` (ignored) renders a shotgun hit on a hog; the before and after pictures are with the owner, not in the repo. Not played or heard.
+
 ### Sound pass, 2026-12-14
 
 - **The prompts name the key** (the engine's A149 marks, `{a}`, `{b}`, `{start}`): the owner pressed the keyboard's B for "B  TAKE THE DEER", but `b` is X. Every prompt and hint is a mark now, measured by `buttons::shown_len`.

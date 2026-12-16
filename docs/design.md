@@ -127,6 +127,8 @@ A loadout is two weapons, and supplies. No weapon ever does more harm than it di
 - **Call:** a noise made on purpose (40), thrown or used in place, to move animals about.
 - **Scent spray:** halves the hunter's scent for a hunt.
 
+**How a blow feels.** Every blow lands: the hunt holds still a moment, the animal flashes white, is shoved back and staggers, blood sprays the way it went, and a thud sounds. A badly wounded animal limps. A charge is never slowed and barely shoved, so spacing and the roll still decide a hog fight. The numbers are in `[impact]`.
+
 ### Terrain
 
 Maps are drawn by hand, because the way in is play: mud in, trail out.

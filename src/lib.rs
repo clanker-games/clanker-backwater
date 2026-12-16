@@ -36,6 +36,7 @@ pub mod hog;
 pub mod hud;
 pub mod hunt;
 pub mod hunter;
+pub mod impact;
 pub mod journal;
 pub mod noise;
 pub mod prep;
@@ -108,6 +109,8 @@ pub struct Tuning {
     /// Animals hidden deep in the woods and the brush, and the tells.
     pub cover: cover::CoverTuning,
     pub weapons: WeaponsTuning,
+    /// How a hit feels: the freeze, the flash, the shove, the shake.
+    pub impact: impact::ImpactTuning,
     pub rifle: RifleTuning,
     /// M7's revolver and spear.
     pub revolver: revolver::RevolverTuning,
@@ -473,6 +476,9 @@ pub struct World {
     /// Birds in the air, put up out of cover by hidden animals.
     #[serde(default)]
     pub flushes: Vec<cover::Flush>,
+    /// The hit freeze, the camera's shake and the red edge of a hurt.
+    #[serde(default)]
+    pub feel: impact::Feel,
 }
 
 impl World {
@@ -585,6 +591,7 @@ impl World {
             outcomes: Vec::new(),
             looking: None,
             flushes: Vec::new(),
+            feel: impact::Feel::default(),
         };
         if phase == Phase::Hunt {
             scenarios::build(&mut world, start);
@@ -839,6 +846,11 @@ impl Game for World {
             self.prev_input = *input;
             return;
         }
+        // A hit freeze holds the hunt still a few steps; the input waits, so a
+        // button pressed in it counts as pressed after.
+        if self.phase == Phase::Hunt && impact::frozen(self) {
+            return;
+        }
         let first = events.len();
         self.tick += 1;
         self.bursts.retain(|burst| !burst.finished(self.tick));
@@ -900,6 +912,7 @@ impl Game for World {
             }
             // The animals go on about their business round the body.
             animals::step(self, events);
+            impact::step(self, first, events);
             voices::step(self, first, events);
             self.prev_input = *input;
             return;
@@ -930,6 +943,7 @@ impl Game for World {
         weapons::step(self, input, &pressed, events);
         tools::step(self, &pressed, events);
         animals::step(self, events);
+        impact::step(self, first, events);
         if self.hunter.dead {
             hunt::died(self, events);
         }
@@ -943,7 +957,9 @@ impl Game for World {
 
     fn draw(&self, d: &mut DrawList) {
         d.clear(self.tuning.bg_color);
-        d.camera(self.camera);
+        // The camera shakes at a hit, a kill and a hurt (`impact.rs`).
+        let camera = self.camera + impact::shake(self);
+        d.camera(camera);
         d.tiles(&self.map);
         let (w, h) = Self::CANVAS_SIZE;
         let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
@@ -1002,6 +1018,7 @@ impl Game for World {
         animals::draw_rings(self, d);
         draw_plume(self, d);
         d.camera(Vec2::ZERO);
+        impact::draw_edge(self, d);
         if self.phase == Phase::Home {
             hud::draw_home(self, d);
         } else {
@@ -1073,6 +1090,7 @@ impl Game for World {
         journal::check(self)?;
         wind::check(self)?;
         trophies::check(self)?;
+        impact::check(self)?;
         animals::check(self)
     }
 
@@ -1090,6 +1108,7 @@ impl Game for World {
             Event::Stepped { gait, ground } => Some(step_sound(*gait, *ground)),
             Event::BoltWorked => Some("bolt"),
             Event::Slashed => Some("slash"),
+            Event::Hit { .. } => Some("hit"),
             Event::Thrust => Some("thrust"),
             Event::Loaded { .. } => Some("reload"),
             Event::Hurt { .. } | Event::Died => Some("hurt"),

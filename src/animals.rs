@@ -354,6 +354,34 @@ pub struct Animal {
     /// Where the hunter is held, against the gator, in a roll that drags.
     #[serde(default)]
     pub grip: Vec2,
+    /// How a hit shows (`impact.rs`): steps of its cream flash, the shove
+    /// still to come and its steps, steps of its stagger, the part of its
+    /// speed it goes at, whether it limps, and a lameness from a leg hit that
+    /// holds its speed down for good (1 when sound).
+    #[serde(default)]
+    pub flash: u32,
+    #[serde(default)]
+    pub knock: Vec2,
+    #[serde(default)]
+    pub knock_left: u32,
+    #[serde(default)]
+    pub stagger: u32,
+    #[serde(default = "one")]
+    pub pace: f32,
+    #[serde(default)]
+    pub limping: bool,
+    #[serde(default = "one")]
+    pub lame: f32,
+    /// Hit points a second it bleeds, from a rifle shot placed in its gut
+    /// (`shot_view.rs`), and what it has bled toward the next hit point.
+    #[serde(default)]
+    pub bleed: f32,
+    #[serde(default)]
+    pub bled: f32,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 /// A kill: the reputation it earned, by the loudest weapon of its encounter,
@@ -409,6 +437,15 @@ impl Animal {
             rise: None,
             dive_in: 0,
             grip: Vec2::ZERO,
+            flash: 0,
+            knock: Vec2::ZERO,
+            knock_left: 0,
+            stagger: 0,
+            pace: 1.0,
+            limping: false,
+            lame: 1.0,
+            bleed: 0.0,
+            bled: 0.0,
         }
     }
 
@@ -641,6 +678,8 @@ pub fn go_by(
     if dir.length() < 0.001 {
         return false;
     }
+    // Slowed by a stagger or a limp (`impact.rs`).
+    let speed = speed * animal.pace;
     let base = dir.angle();
     for tries in [0.0f32, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3] {
         let way = Vec2::from_angle(base + tries);
@@ -879,7 +918,6 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
         animal.hurts_at = hurts;
     }
     animal.loudest = Some(Weapon::louder(animal.loudest, weapon));
-    animal.hp -= damage;
     events.push(Event::Hit {
         animal: animal.id,
         damage,
@@ -887,6 +925,9 @@ pub fn harm(world: &mut World, index: usize, damage: f32, weapon: Weapon, events
     world
         .bursts
         .push(Burst::new(BLOOD, animal.pos, tick, animal.id));
+    crate::impact::struck(world, index, damage, weapon, row.hp);
+    let animal = &mut world.animals[index];
+    animal.hp -= damage;
     if animal.hp <= 0.0 {
         animal.hp = 0.0;
         animal.state = State::Dead;
@@ -1035,14 +1076,18 @@ pub fn draw(world: &World, d: &mut DrawList) {
         if hidden >= 1.0 {
             continue;
         }
-        let mut pos = animal.pos;
+        let mut pos = animal.pos + crate::impact::bob(animal, world.tick);
         // A hog squaring up rocks as it paws.
         if animal.state == State::SquareUp && (animal.timer / 4) % 2 == 1 {
             pos -= animal.facing();
         }
-        if hidden > 0.0 {
+        // A layer for the flash of a hit, or the specks of cover.
+        let flash = animal.flash > 0;
+        if hidden > 0.0 || flash {
             d.layer();
         }
+        // A stagger trembles it a pixel side to side.
+        pos += crate::impact::tremble(animal, world.tick);
         d.sprite(sprite(animal), pos)
             .frame(frame(animal))
             .rotate(animal.heading)
@@ -1064,10 +1109,18 @@ pub fn draw(world: &World, d: &mut DrawList) {
             )
             .tag("scar", animal.id);
         }
-        if hidden > 0.0 {
-            d.end_layer()
+        match (hidden > 0.0, flash) {
+            (true, true) => d
+                .end_layer()
+                .grade(&[('*', 'w')])
                 .dissolve(hidden, COVER_SEED ^ animal.id)
-                .tag("hidden", animal.id);
+                .tag("hidden", animal.id),
+            (true, false) => d
+                .end_layer()
+                .dissolve(hidden, COVER_SEED ^ animal.id)
+                .tag("hidden", animal.id),
+            (false, true) => d.end_layer().grade(&[('*', 'w')]).tag("flash", animal.id),
+            (false, false) => {}
         }
     }
 }

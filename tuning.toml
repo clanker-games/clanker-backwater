@@ -158,6 +158,33 @@ revolver_at = 800
 spear_at = 1500
 trace_time = 0.12
 
+# How a hit feels (src/impact.rs, asked for 2026-12-16): the world holds still a
+# moment, the animal flashes cream and is shoved away, blood sprays the way the
+# blow went, the camera shakes, and the animal staggers; under half its life it
+# limps and drips. None of it changes the harm a blow does, and a charge or a
+# lunge never slows.
+[impact]
+freeze = 0.05
+freeze_kill = 0.1
+flash = 0.1
+# Yards a blow that takes `push_full` of the animal's life shoves it; a smaller
+# one shoves by its part, down to `push_least` of the yards.
+push = { rifle = 1.5, shotgun = 2.5, revolver = 1.0, spear = 1.2, knife = 0.6 }
+push_full = 0.5
+push_least = 0.35
+push_time = 0.15
+push_charging = 0.15
+stagger = 0.35
+stagger_speed = 0.35
+limp_below = 0.5
+limp_speed = 0.75
+drip_every = 0.4
+shake_hit = 2.0
+shake_kill = 3.0
+shake_hurt = 4.0
+shake_time = 0.15
+hurt_edge = 0.3
+
 # Granddaddy's scoped rifle (M3): one bullet, far, loud, then the bolt. The
 # scope, on the right button, slides the view toward the pointer.
 [rifle]

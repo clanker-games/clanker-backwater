@@ -11,6 +11,10 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A hit lands harder: the world holds still a moment, the animal flashes white, is shoved back and staggers, and blood sprays the way the blow went.
+- A badly wounded animal limps, slower, and leaves drops of blood behind it.
+- Being hurt shakes the view and reddens its edge, and a gun's muzzle flashes when it fires.
+
 ## Interface
 
 ## Fixes
