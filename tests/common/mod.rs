@@ -10,7 +10,7 @@ use engine::prelude::*;
 
 /// The world of a scenario, seed 1, with no animals walking in, the shotgun
 /// and the knife on `1` and `2`, as M1 and M2 had them, and a full wind from
-/// the east that never shifts.
+/// the east that never shifts, no hit freeze and no shot view.
 pub fn world(start: &str) -> World {
     world_with(start, |_| {})
 }
@@ -28,6 +28,14 @@ pub fn world_with(start: &str, change: impl FnOnce(&mut Tuning)) -> World {
     tuning.wind.random = false;
     tuning.wind.from = 90.0;
     tuning.wind.strength = 1.0;
+    // No hit freeze (`impact.rs`): a test counts steps after a blow, and the
+    // freeze would hold the world still for some of them. `tests/impact.rs`
+    // turns it back on to test it.
+    tuning.impact.freeze = 0.0;
+    tuning.impact.freeze_kill = 0.0;
+    // No shot view (`shot_view.rs`): a scoped rifle shot lands at once, as
+    // the rifle's tests count on. `tests/shot_view.rs` turns it on.
+    tuning.shot_view.on = false;
     change(&mut tuning);
     World::new(1, tuning)
 }

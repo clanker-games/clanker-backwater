@@ -17,6 +17,11 @@ reload = { preset = "knock", pitch = 1.6, stretch = 0.6, energy = -30, vary = 1.
 # A blow taken: weight, and the breath knocked out.
 hurt = { preset = "thud", pitch = 0.8, energy = -25 }
 
+# A blow that lands on an animal: a short, meaty thump under the shot, so a hit
+# is heard as well as seen (2026-12-16). Not the animal's voice: that stays the
+# owner's pick from recordings.
+hit = { preset = "thud", pitch = 1.1, stretch = 0.7, energy = -29, vary = 1.0 }
+
 # A roll through the grass: rough, and a soft knock as the hunter comes up.
 roll = { preset = "drag", pitch = 1.2, stretch = 0.6, energy = -30, vary = 1.0 }
 

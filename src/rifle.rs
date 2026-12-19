@@ -69,10 +69,10 @@ pub fn scope(world: &mut World, input: &Input) {
 }
 
 /// A pull of the trigger, once the bolt is closed.
-pub fn step(world: &mut World, pressed: &Input, events: &mut Vec<Event>) {
+pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<Event>) {
     let arms = &world.arms;
     if pressed.mouse_left && arms.bolt == 0 && arms.gap == 0 {
-        fire(world, events);
+        fire(world, input.pointer, events);
     }
 }
 
@@ -98,7 +98,7 @@ pub fn flight_to(world: &World, from: Vec2, dir: Vec2, range: f32) -> f32 {
 
 /// A shot: its noise, every animal in an encounter now counts the rifle, and
 /// the bullet.
-fn fire(world: &mut World, events: &mut Vec<Event>) {
+fn fire(world: &mut World, aim: Option<(i32, i32)>, events: &mut Vec<Event>) {
     let tuning = world.tuning.rifle.clone();
     let face = world.hunter.facing();
     let muzzle = world.hunter.pos() + face * 12.0;
@@ -141,6 +141,11 @@ fn fire(world: &mut World, events: &mut Vec<Event>) {
         start,
     });
     if let Some((index, _)) = best {
+        // Scoped on a big animal in sight, the player places the shot first.
+        if crate::shot_view::wants(world, index) {
+            crate::shot_view::open(world, index, muzzle, aim);
+            return;
+        }
         let animal = &world.animals[index];
         let row = world.tuning.species.of(animal.species);
         let damage = tuning.damage * animals::armor(animal, row, muzzle);

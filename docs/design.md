@@ -127,6 +127,10 @@ A loadout is two weapons, and supplies. No weapon ever does more harm than it di
 - **Call:** a noise made on purpose (40), thrown or used in place, to move animals about.
 - **Scent spray:** halves the hunter's scent for a hunt.
 
+**How a blow feels.** Every blow lands: the hunt holds still a moment, the animal flashes white, is shoved back and staggers, blood sprays the way it went, and a thud sounds. A badly wounded animal limps. A charge is never slowed and barely shoved, so spacing and the roll still decide a hog fight. The numbers are in `[impact]`.
+
+**The rifle's shot, placed.** A scoped rifle shot at a deer, a hog or a gator in sight opens its side view, the hunt slowed behind it, and the player clicks where the bullet lands in under a second: the head or the heart drops it, the shoulder staggers it, the gut bleeds it out slowly, a leg lames it, off the body misses, and no click lands it in the gut. Positioning still decides the rifle (the front's armor counts), and the view adds the aim. Only the rifle and only scoped, so every fight in close stays real time. The numbers, and a switch to turn it off, are in `[shot_view]`.
+
 ### Terrain
 
 Maps are drawn by hand, because the way in is play: mud in, trail out.
@@ -234,6 +238,7 @@ For the owner, each when its milestone is near.
 - **A notable that is spooked** leaves for good. If that is cruel in play, let it move once inside the region first.
 - **Does ammunition run short**, or is noise cost enough? The lean is that noise is enough.
 - **A parry for the knife?** Not in the prototype.
+- **The rifle's shot view**, taken as defaults for now: a late shot lands in the gut, the view opens only for big game in sight, it always shows the side, and it takes a click of the mouse. Change any in `[shot_view]` once it has been played.
 - **Things to spend reputation's pride on:** a truck, a jacket, a dog that waits at the boat. After the prototype.
 
 ## What changed from the chat

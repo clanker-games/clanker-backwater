@@ -36,7 +36,8 @@ const LEFT: Input = Input {
 };
 
 /// A tuning for the tests: the wind steady from the east, nothing walking
-/// in, and no notable rolled at the end of a day unless a test says so.
+/// in, no hit freeze or shot view, and no notable rolled at the end of a day unless a
+/// test says so.
 fn tuning() -> Tuning {
     let mut tuning = Tuning::default();
     tuning.clearing.refill = false;
@@ -44,6 +45,11 @@ fn tuning() -> Tuning {
     tuning.wind.from = 90.0;
     tuning.wind.strength = 1.0;
     tuning.trophies.chance = 0.0;
+    // No hit freeze and no shot view, as in `common`: the tests count steps
+    // after a blow.
+    tuning.impact.freeze = 0.0;
+    tuning.impact.freeze_kill = 0.0;
+    tuning.shot_view.on = false;
     tuning
 }
 
