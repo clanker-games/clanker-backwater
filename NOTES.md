@@ -11,14 +11,18 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.5 · 2026-12-19
+
+## Gameplay
+
 - A hit lands harder: the world holds still a moment, the animal flashes white, is shoved back and staggers, and blood sprays the way the blow went.
 - A badly wounded animal limps, slower, and leaves drops of blood behind it.
 - Being hurt shakes the view and reddens its edge, and a gun's muzzle flashes when it fires.
 - A scoped rifle shot at a deer, hog or gator opens a slowed side view of it: click where the shot lands within a moment. The head or heart drops it, the shoulder staggers it, a gut shot bleeds it out slowly, a leg shot lames it, and a click off the body misses. No click in time lands it in the gut.
-
-## Interface
-
-## Fixes
 
 # v0.4 · 2026-12-19
 
