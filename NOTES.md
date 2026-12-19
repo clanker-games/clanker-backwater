@@ -13,9 +13,13 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
-- Your save slots 1 to 3 follow you between the desktop and the browser: sign in from the title screen, and a slot saved on one is there to continue on the other. A slot changed on both while apart asks which to keep.
-
 ## Fixes
+
+# v0.4 · 2026-12-19
+
+## Interface
+
+- Your save slots 1 to 3 follow you between the desktop and the browser: sign in from the title screen, and a slot saved on one is there to continue on the other. A slot changed on both while apart asks which to keep.
 
 # v0.3 · 2026-12-16
 
