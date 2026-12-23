@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b04a"/><stop offset="1" stop-color="#8a9a4a"/></linearGradient><clipPath id="c"><rect x="1" y="1" width="62" height="62" rx="13"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="64" height="64" fill="url(#g)"/>
+<path d="M10 45 Q8 27 14 21 Q20 13 26 21 Q32 25 38 21 Q44 13 50 21 Q56 27 54 45Z" fill="#3f6b34" />
+<path d="M14 45 Q16 32 32 32 Q48 32 50 45Z" fill="#57893f" />
+<circle cx="20" cy="24" r="6.5" fill="#ffe23d" /><circle cx="44" cy="24" r="6.5" fill="#ffe23d" />
+<rect x="18.5" y="18.5" width="3" height="11" rx="1.5" fill="#17200f" /><rect x="42.5" y="18.5" width="3" height="11" rx="1.5" fill="#17200f" />
+<ellipse cx="27" cy="38" rx="2" ry="2.600" fill="#17200f"/><ellipse cx="37" cy="38" rx="2" ry="2.600" fill="#17200f"/>
+<path d="M0 45 Q8 41 16 45 T32 45 T48 45 T64 45 V64 H0Z" fill="#1f4a55" />
+<path d="M12 54 H28 M38 56 H52" fill="none" stroke="#4a8790" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>

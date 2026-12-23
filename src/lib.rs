@@ -862,6 +862,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "backwater";
     const TITLE: &'static str = "Backwater";
+    const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
     /// 640×360 at 4 pixels a yard, the screen 160 by 90 yards (design, "On
     /// Clanker Engine").
     const CANVAS_SIZE: (u32, u32) = (640, 360);
