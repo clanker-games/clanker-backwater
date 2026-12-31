@@ -13,6 +13,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The menu is the signpost at the landing: a plank for each row, and a board with your reputation, cash, hunts and the time of day.
+
 ## Fixes
 
 # v0.7 · 2026-12-31

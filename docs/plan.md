@@ -6,6 +6,12 @@ The milestones are in `design.md`. This is where the work stands.
 
 **M8, trophies, is built and tested headless on top of M1 to M7, so every milestone in `design.md` is in, without M7's coyote, and none of the eight has been played yet.** The game begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
 
+### The menu's own look, 2026-12-31
+
+- Asked for by the owner, who picked the landing signpost from two mockups: `src/menu.rs` draws the menu Esc opens (the engine's A201). The rows are planks nailed to a post, the board on its arm has `Bank::rep`, `cash` and `hunts` and the part of the day (`daytime::part`), and a note hangs under the board on a paper.
+- `World::draw_swamp` is the frame up to the hunt's readouts, split out of `draw_world`, which draws as it did: the menu draws it again behind the post, so no health, tags or keys show through.
+- Four tests in `tests/menu.rs`, one of them ignored, for pictures. Not seen in a window yet.
+
 ### The time played, 2026-12-30
 
 - Asked for by the owner, 2026-12-30, of every game in the launcher (the engine's A226): "can we show time played for each game? i don't want just how long it was opened, because if i pause a game or i am in the menu, it should not count that as play time", and "Do the rest" once Logger had it.

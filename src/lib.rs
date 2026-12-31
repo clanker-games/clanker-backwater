@@ -38,6 +38,7 @@ pub mod hunt;
 pub mod hunter;
 pub mod impact;
 pub mod journal;
+pub mod menu;
 pub mod noise;
 pub mod prep;
 pub mod regions;
@@ -783,7 +784,9 @@ impl World {
         self.prev_input = *input;
     }
 
-    fn draw_world(&self, d: &mut DrawList) {
+    /// The swamp with all that is in it and the light on it, and nothing of
+    /// the hunt's readouts: at prep the ground alone. The menu has it behind it.
+    pub(crate) fn draw_swamp(&self, d: &mut DrawList) {
         d.clear(self.tuning.bg_color);
         // The camera shakes at a hit, a kill and a hurt (`impact.rs`).
         let camera = self.camera + impact::shake(self);
@@ -794,10 +797,6 @@ impl World {
         canopy::draw(self, view, d);
         hunt::draw_launch(self, d);
         if self.phase == Phase::Prep {
-            d.camera(Vec2::ZERO);
-            prep::draw(self, d);
-            trophies::draw(self, d);
-            journal::draw(self, d);
             return;
         }
         terrain::draw_shine(&self.map, view, self.tick, d);
@@ -846,7 +845,17 @@ impl World {
         trophies::draw_names(self, d);
         animals::draw_rings(self, d);
         draw_plume(self, d);
+    }
+
+    fn draw_world(&self, d: &mut DrawList) {
+        self.draw_swamp(d);
         d.camera(Vec2::ZERO);
+        if self.phase == Phase::Prep {
+            prep::draw(self, d);
+            trophies::draw(self, d);
+            journal::draw(self, d);
+            return;
+        }
         impact::draw_edge(self, d);
         if self.phase == Phase::Home {
             hud::draw_home(self, d);
@@ -862,6 +871,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "backwater";
     const TITLE: &'static str = "Backwater";
+    const MENU: MenuLook = menu::LOOK;
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
     /// 640×360 at 4 pixels a yard, the screen 160 by 90 yards (design, "On
     /// Clanker Engine").
@@ -1069,6 +1079,11 @@ impl Game for World {
     fn draw(&self, d: &mut DrawList) {
         self.draw_world(d);
     }
+
+    fn draw_menu(&self, _seat: u32, menu: &MenuView, d: &mut DrawList) {
+        menu::draw(self, menu, d);
+    }
+
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {
         d.camera(Vec2::ZERO);
         hud::draw_cursor(self, pointer, d);
