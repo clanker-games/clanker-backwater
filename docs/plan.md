@@ -6,6 +6,12 @@ The milestones are in `design.md`. This is where the work stands.
 
 **M8, trophies, is built and tested headless on top of M1 to M7, so every milestone in `design.md` is in, without M7's coyote, and none of the eight has been played yet.** The game begins at the prep screen (`start = "prep"`); the scenarios are still there for tuning and the tests.
 
+### The time played, 2026-12-30
+
+- Asked for by the owner, 2026-12-30, of every game in the launcher (the engine's A226): "can we show time played for each game? i don't want just how long it was opened, because if i pause a game or i am in the menu, it should not count that as play time", and "Do the rest" once Logger had it.
+- The engine counts it, and leaves out its own menu and title screen and the window behind another. **The game leaves out** the hunt's results and the death screen, which wait for Enter (`Game::in_play`). Prep, the trail camera, the wall and the open journal are play.
+- One new test, in `tests/hunt.rs`.
+
 ### Combat feel, 2026-12-16
 
 - Asked for by the owner, 2026-12-16: combat doesn't feel great, and could a hit open a side view of the animal to tap where the shot lands. Two parts, in order: a pass on how a blow feels, then that side view for the rifle's scoped shot only, so the fights in close stay real time.

@@ -1074,6 +1074,13 @@ impl Game for World {
         hud::draw_cursor(self, pointer, d);
     }
 
+    /// The launcher's time played (the engine's A226) leaves out the hunt's
+    /// results and the death screen, which wait for `start` with nothing
+    /// played. Prep and the open journal are play.
+    fn in_play(&self, _seat: u32) -> bool {
+        self.phase != Phase::Home && !self.hunter.dead
+    }
+
     fn set_tuning(&mut self, tuning: Tuning) {
         self.tuning = tuning;
     }

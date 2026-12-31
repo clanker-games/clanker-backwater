@@ -328,6 +328,55 @@ fn a_death_loses_the_haul_and_nothing_else_then_enter_goes_back_to_prep() {
 }
 
 #[test]
+fn the_results_and_the_death_screen_are_no_time_played() {
+    let mut world = at_prep();
+    assert!(world.in_play(0), "a plan before a hunt is play");
+    wait_screen(&mut world);
+    step(&mut world, ENTER);
+    assert_eq!(world.phase, Phase::Hunt);
+    assert!(world.in_play(0));
+    // The journal is read in the hunt, and is play.
+    step(&mut world, Input::NONE);
+    step(&mut world, ENTER);
+    assert!(world.reading.is_some());
+    assert!(world.in_play(0));
+    step(&mut world, Input::NONE);
+    step(&mut world, ENTER);
+    assert!(world.reading.is_none());
+
+    // Back at the launch, the results wait for Enter.
+    step(&mut world, B);
+    assert_eq!(world.phase, Phase::Home);
+    assert!(!world.in_play(0));
+    wait_screen(&mut world);
+    assert!(!world.in_play(0));
+    step(&mut world, ENTER);
+    assert_eq!(world.phase, Phase::Prep);
+    assert!(world.in_play(0));
+
+    // And so does the death screen.
+    wait_screen(&mut world);
+    step(&mut world, ENTER);
+    assert_eq!(world.phase, Phase::Hunt);
+    let hits = world.tuning.hunter.clone();
+    for _ in 0..hits.health {
+        assert!(world.in_play(0), "hurt is still play");
+        world.hunter.safe = 0;
+        world
+            .hunter
+            .take_hit(vec2(0.0, 1.0), &hits, &mut Vec::new());
+    }
+    step(&mut world, Input::NONE);
+    assert!(world.hunter.dead);
+    assert!(!world.in_play(0));
+    wait_screen(&mut world);
+    assert!(!world.in_play(0));
+    step(&mut world, ENTER);
+    assert_eq!(world.phase, Phase::Prep);
+    assert!(world.in_play(0));
+}
+
+#[test]
 fn the_save_brings_back_the_bank_at_prep() {
     let mut world = world("hunt");
     world.bank.rep = 412;
